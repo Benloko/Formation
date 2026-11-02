@@ -753,6 +753,20 @@ export const storageService = {
     }
 
     if (typeof window !== 'undefined') {
+      // Événement d'achat officiel Meta Pixel pour optimiser le retour sur investissement publicitaire (ROAS)
+      try {
+        if (typeof window.fbq === 'function') {
+          window.fbq('track', 'Purchase', {
+            value: Number(amount) || 0,
+            currency: 'XOF',
+            content_name: itemTitle || itemId || 'Formation Mr Ben',
+            content_ids: itemId ? [itemId] : ['formation-mrben'],
+            content_type: 'product',
+            order_id: newOrder.id
+          });
+        }
+      } catch {}
+
       window.dispatchEvent(new Event('mrben_auth_changed'));
       window.dispatchEvent(new Event('storage'));
     }

@@ -188,9 +188,22 @@ class AnalyticsService {
     }
   }
 
+  // Envoi d'événements officiels Meta Pixel (Facebook & Instagram Ads)
+  trackMetaEvent(eventName, params = {}) {
+    try {
+      if (typeof window !== 'undefined' && typeof window.fbq === 'function') {
+        window.fbq('track', eventName, params);
+      }
+    } catch {}
+  }
+
   // Raccourcis pour les événements clés
   trackPageView(page = '/', formationViewed = '') {
     this.record({ page, eventType: 'page_view', formationViewed });
+    this.trackMetaEvent('PageView');
+    if (formationViewed) {
+      this.trackMetaEvent('ViewContent', { content_name: formationViewed, content_type: 'product' });
+    }
   }
 
   // Suivi spécifique par bouton
@@ -204,16 +217,19 @@ class AnalyticsService {
 
   trackFormationView(formationId) {
     this.record({ eventType: 'formation_view', formationViewed: formationId });
+    this.trackMetaEvent('ViewContent', { content_name: formationId, content_type: 'product' });
   }
 
   trackUnlockClick(formationId) {
     const btnId = formationId === 'livre-bd-storytelling' ? 'btn_unlock_bd' : (formationId === 'livre-videos-ia' ? 'btn_unlock_videos' : 'btn_unlock');
     this.record({ eventType: btnId, formationViewed: formationId });
+    this.trackMetaEvent('InitiateCheckout', { content_name: formationId, content_type: 'product' });
   }
 
   trackWhatsAppClick(context = 'contact') {
     const btnId = context === 'livre-bd-storytelling' ? 'btn_whatsapp_bd' : (context === 'livre-videos-ia' ? 'btn_whatsapp_videos' : 'btn_whatsapp_contact');
     this.record({ eventType: btnId, formationViewed: context });
+    this.trackMetaEvent('Contact', { content_name: context });
   }
 
   trackDemoRead(formationId) {

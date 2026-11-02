@@ -649,11 +649,15 @@ export function App() {
           onClose={() => setIsUnlockOpen(false)}
           onUnlocked={(order) => {
             setIsUnlockOpen(false);
+            let targetBook = selectedBookForAction;
             if (order && order.itemId) {
               const matched = BOOKS_DATA.find(b => b.id === order.itemId);
-              if (matched) setSelectedBookForAction(matched);
+              if (matched) {
+                targetBook = matched;
+                setSelectedBookForAction(matched);
+              }
             }
-            handleSelectTab('READER');
+            handleSelectTab('READER', targetBook);
           }}
         />
       )}

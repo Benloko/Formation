@@ -65,6 +65,15 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
   const activeBook = item || book || { id: 'livre-bd-storytelling', title: "L'Art du Storytelling & BD avec l'IA", price: 2500 };
 
   const isVideo = activeBook?.id === 'livre-videos-ia';
+  const bookCover = isVideo ? '/books/book_video_cover.png?v=2' : '/books/book_bd_cover.png';
+
+  // Préchargement immédiat de la couverture pour affichage instantané sans scintillement
+  useEffect(() => {
+    if (bookCover) {
+      const img = new Image();
+      img.src = bookCover;
+    }
+  }, [bookCover]);
   const [currentPrices, setCurrentPrices] = useState(() => storageService.getFormationPrices());
   const [currentOriginalPrices, setCurrentOriginalPrices] = useState(() => storageService.getFormationOriginalPrices());
 
@@ -685,12 +694,12 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
             storageService.setLoggedInGmail(selectedGmail);
             setCompletedOrder(order);
 
-            // 2. Animation de validation et transition
+            // 2. Animation de validation et transition rapide
             setStep('verifying');
-            setVerificationProgress(35);
+            setVerificationProgress(45);
 
             setTimeout(() => {
-              setVerificationProgress(75);
+              setVerificationProgress(90);
               setTimeout(() => {
                 setVerificationProgress(100);
 
@@ -705,9 +714,9 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
                 setTimeout(() => {
                   setStep('unlocked_showcase');
                   if (onSuccess) onSuccess(order);
-                }, 600);
-              }, 600);
-            }, 500);
+                }, 250);
+              }, 250);
+            }, 250);
 
           } else {
             // Fermeture ou annulation côté FedaPay
@@ -741,10 +750,10 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
     setPaymentError('');
     setIsProcessingPayment(true);
     setStep('verifying');
-    setVerificationProgress(35);
+    setVerificationProgress(45);
 
     setTimeout(() => {
-      setVerificationProgress(75);
+      setVerificationProgress(90);
       setTimeout(() => {
         setVerificationProgress(100);
 
@@ -785,9 +794,9 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
           setIsProcessingPayment(false);
           setStep('unlocked_showcase');
           if (onSuccess) onSuccess(order);
-        }, 600);
-      }, 600);
-    }, 500);
+        }, 250);
+      }, 250);
+    }, 250);
   };
 
   // 5. Validation sécurisée d'un code d'accès accordé par Mr Ben
@@ -833,6 +842,16 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
       onOpenTraining(activeBook, completedOrder);
     }
   };
+
+  // Transition automatique fluide vers la formation après affichage de la célébration
+  useEffect(() => {
+    if (step === 'unlocked_showcase') {
+      const timer = setTimeout(() => {
+        handleStartTraining();
+      }, 1400);
+      return () => clearTimeout(timer);
+    }
+  }, [step, activeBook, completedOrder]);
 
   return (
     <>
@@ -1359,7 +1378,7 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
         )}
 
         {/* ====================================================================
-            ÉTAPE 5 : LE GRAND LIVRE DÉBLOQUÉ EN MAJESTÉ (NE FERME PAS TOUT SEUL !)
+            ÉTAPE 5 : LE GRAND LIVRE DÉBLOQUÉ EN MAJESTÉ (AVEC TRANSITION FLUIDE)
             ==================================================================== */}
         {step === 'unlocked_showcase' && (
           <div className="flow-showcase-content flow-fade-in">
@@ -1384,6 +1403,8 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
                 src={bookCover} 
                 alt={activeBook.title} 
                 className="showcase-book-3d-img"
+                loading="eager"
+                decoding="async"
               />
             </div>
 
@@ -1395,9 +1416,12 @@ export function CheckoutModal({ item, book, onClose, onSuccess, onOpenTraining, 
                 onClick={handleStartTraining}
               >
                 <BookOpen size={15} />
-                <span>Cliquer pour ouvrir</span>
+                <span>Ouvrir la formation</span>
                 <ArrowRight size={14} />
               </button>
+              <span className="showcase-auto-opening-hint">
+                Ouverture automatique en cours...
+              </span>
             </div>
           </div>
         )}

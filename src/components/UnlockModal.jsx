@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Key, CheckCircle, AlertCircle, Sparkles } from 'lucide-react';
+import confetti from 'canvas-confetti';
 import { storageService } from '../services/storageService';
 import './UnlockModal.css';
 
@@ -20,6 +21,13 @@ export function UnlockModal({ onClose, onUnlocked }) {
       if (res.success) {
         setSuccessInfo(res.order);
         setErrorMsg('');
+        try {
+          confetti({
+            particleCount: 100,
+            spread: 70,
+            origin: { y: 0.6 }
+          });
+        } catch {}
         if (onUnlocked) {
           onUnlocked(res.order);
         }

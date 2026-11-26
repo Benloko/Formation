@@ -1325,6 +1325,51 @@
   color: #0c0a09;
 }
 
+/* Petit encadré discret confirmant l'envoi du lien sur Gmail */
+.showcase-gmail-notice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.48rem 0.8rem;
+  margin: 0.2rem 0 0.15rem;
+  border-radius: 8px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #e2e8f0;
+  font-size: 0.74rem;
+  line-height: 1.4;
+  text-align: left;
+}
+
+.showcase-mail-icon {
+  color: #34d399;
+  flex-shrink: 0;
+}
+
+.showcase-gmail-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.showcase-gmail-text strong {
+  color: #ffffff;
+}
+
+.showcase-backup-code {
+  font-size: 0.71rem;
+  color: #fde68a;
+}
+
+.showcase-backup-code strong {
+  color: #fbbf24;
+  font-family: monospace;
+  letter-spacing: 0.04em;
+}
+
 /* Petit bouton épuré pour ouvrir la formation */
 .showcase-actions-group {
   width: 100%;

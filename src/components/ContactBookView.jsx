@@ -12,6 +12,7 @@ import {
   X 
 } from 'lucide-react';
 import { CREATOR_PROFILE } from '../data/servicesData';
+import { copyToClipboard } from '../utils/clipboard';
 import './ContactBookView.css';
 
 export function ContactBookView({ onClose }) {
@@ -21,9 +22,9 @@ export function ContactBookView({ onClose }) {
   const whatsappNumber = CREATOR_PROFILE.whatsappNumber || "2290199728385";
   const email = CREATOR_PROFILE.email || "mrbenofficiel6@gmail.com";
 
-  const handleCopy = (text, type, e) => {
+  const handleCopy = async (text, type, e) => {
     e.stopPropagation();
-    navigator.clipboard.writeText(text);
+    await copyToClipboard(text);
     setCopiedItem(type);
     setTimeout(() => setCopiedItem(null), 2500);
   };

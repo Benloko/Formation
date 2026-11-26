@@ -33,18 +33,33 @@ function getDatabaseConnection() {
         @mkdir($dataDir, 0755, true);
     }
     $sqlitePath = $dataDir . '/mrben_cloud.sqlite';
-    $isNew = !file_exists($sqlitePath);
 
     $pdo = new PDO("sqlite:" . $sqlitePath, null, null, [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     ]);
 
-    if ($isNew) {
-        initSqliteTables($pdo);
-    }
+    initSqliteTables($pdo);
 
     return $pdo;
+}
+
+function isSqliteConnection(PDO $pdo) {
+    return $pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+}
+
+function insertIgnorePrefix(PDO $pdo) {
+    return isSqliteConnection($pdo) ? 'INSERT OR IGNORE' : 'INSERT IGNORE';
+}
+
+function upsertSetting(PDO $pdo, $key, $value) {
+    if (isSqliteConnection($pdo)) {
+        $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (setting_key, setting_value, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)");
+        $stmt->execute([$key, $value]);
+    } else {
+        $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES (?, ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)");
+        $stmt->execute([$key, $value]);
+    }
 }
 
 function initMysqlTables($pdo) {
@@ -176,11 +191,15 @@ function initMysqlTables($pdo) {
     try { $pdo->exec("ALTER TABLE promoters ADD COLUMN reset_code VARCHAR(16) DEFAULT NULL"); } catch (Exception $e) {}
     try { $pdo->exec("ALTER TABLE promoters ADD COLUMN reset_code_expires_at VARCHAR(64) DEFAULT NULL"); } catch (Exception $e) {}
     try { $pdo->exec("ALTER TABLE orders ADD COLUMN transaction_id VARCHAR(128) DEFAULT ''"); } catch (Exception $e) {}
+    try { $pdo->exec("ALTER TABLE orders ADD COLUMN confirmation_email_sent TINYINT(1) DEFAULT 0"); } catch (Exception $e) {}
 
     $initialized = true;
 }
 
 function initSqliteTables($pdo) {
+    static $initialized = false;
+    if ($initialized) return;
+
     $queries = [
         "CREATE TABLE IF NOT EXISTS users (
             id TEXT PRIMARY KEY,
@@ -293,4 +312,7 @@ function initSqliteTables($pdo) {
     try { $pdo->exec("ALTER TABLE promoters ADD COLUMN reset_code TEXT DEFAULT NULL"); } catch (Exception $e) {}
     try { $pdo->exec("ALTER TABLE promoters ADD COLUMN reset_code_expires_at TEXT DEFAULT NULL"); } catch (Exception $e) {}
     try { $pdo->exec("ALTER TABLE orders ADD COLUMN transaction_id TEXT DEFAULT ''"); } catch (Exception $e) {}
+    try { $pdo->exec("ALTER TABLE orders ADD COLUMN confirmation_email_sent INTEGER DEFAULT 0"); } catch (Exception $e) {}
+
+    $initialized = true;
 }

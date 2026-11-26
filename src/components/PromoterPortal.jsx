@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   Users, 
   DollarSign, 
@@ -11,42 +11,37 @@ import {
   TrendingUp, 
   Clock, 
   CheckCircle2, 
-  Lock, 
   Eye, 
   EyeOff, 
   ArrowRight, 
-  ArrowLeft,
   Globe,
   Sparkles,
-  Award,
-  AlertCircle,
   Phone,
   Mail,
   KeyRound,
   X,
   RotateCcw,
   MessageCircle,
-  Loader2
+  Loader2,
+  Ban
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
+import { copyToClipboard } from '../utils/clipboard';
 import './PromoterPortal.css';
 
 export function PromoterPortal({ onClose, promoterIdParam }) {
-  // Détection du promoteur ciblé via l'URL (?id=..., ?code=..., ou ?promo=...)
-  const getInitialPromoter = () => {
+  const extractUrlParams = () => {
     try {
-      const hash = window.location.hash || '';
       let id = promoterIdParam || '';
       let code = '';
 
-      // 1. Depuis window.location.search (?code=... ou ?id=...)
       if (typeof window !== 'undefined' && window.location.search) {
         const searchParams = new URLSearchParams(window.location.search);
         id = searchParams.get('id') || id;
         code = searchParams.get('code') || searchParams.get('promo') || code;
       }
 
-      // 2. Depuis window.location.hash (#promoteur?code=... ou #promoteur?id=...)
+      const hash = typeof window !== 'undefined' ? (window.location.hash || '') : '';
       if (hash.includes('?')) {
         const queryStr = hash.split('?')[1];
         const params = new URLSearchParams(queryStr);
@@ -54,41 +49,18 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
         code = params.get('code') || params.get('promo') || code;
       }
 
-      if (id) {
-        const p = storageService.getPromoterById(id);
-        if (p) return p;
-      }
-      if (code) {
-        const p = storageService.getPromoterByCode(code);
-        if (p) return p;
-      }
-
-      // Si aucun paramètre, récupérer le premier promoteur actif
-      const all = storageService.getAllPromoters();
-      return all.length > 0 ? all[0] : null;
+      return { id: String(id || '').trim(), code: String(code || '').trim().toUpperCase() };
     } catch {
-      return null;
+      return { id: '', code: '' };
     }
   };
 
-  const [promoter, setPromoter] = useState(() => getInitialPromoter());
-  
-  // Session persistante sur l'appareil (ne redemande pas le mot de passe à chaque réouverture du lien)
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    try {
-      if (!promoter?.id) return false;
-      const idKey = `mrben_promoter_session_${promoter.id}`;
-      const codeKey = promoter.codePromo ? `mrben_promoter_session_${promoter.codePromo.toUpperCase()}` : null;
-      return localStorage.getItem(idKey) === 'active' ||
-             sessionStorage.getItem(idKey) === 'active' ||
-             (codeKey && localStorage.getItem(codeKey) === 'active') ||
-             (codeKey && sessionStorage.getItem(codeKey) === 'active');
-    } catch {
-      return false;
-    }
-  });
+  const [lookupCodeInput, setLookupCodeInput] = useState('');
+  const [lookupError, setLookupError] = useState('');
+  const [needsCodeEntry, setNeedsCodeEntry] = useState(false);
 
-  // Indicateur de synchronisation cloud initiale
+  const [promoter, setPromoter] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isSyncing, setIsSyncing] = useState(true);
 
   // États pour la création initiale : Étape 1 (Mot de passe) / Étape 2 (Gmail & Retrait)
@@ -99,18 +71,19 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
   const [setupError, setSetupError] = useState('');
 
   // Profil de retrait & récupération
-  const [selectedGmail, setSelectedGmail] = useState(() => promoter?.email || storageService.getLoggedInGmail() || '');
-  const [payoutPhone, setPayoutPhone] = useState(() => promoter?.payoutPhone || promoter?.whatsapp || '');
-  const [manualEmailInput, setManualEmailInput] = useState('');
+  const [selectedGmail, setSelectedGmail] = useState(() => storageService.getLoggedInGmail() || '');
+  const [payoutPhone, setPayoutPhone] = useState('');
   const [isSubmittingSetup, setIsSubmittingSetup] = useState(false);
   const [savedAccounts, setSavedAccounts] = useState(() => storageService.getGoogleAccounts() || []);
 
   // États pour la connexion ultérieure
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  // Mot de passe oublié (par code de confirmation envoyé sur Gmail)
+  // Mot de passe oublié (Google 1-clic ou code Gmail à 6 chiffres)
   const [isRecovering, setIsRecovering] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState('google'); // 'google' | 'email_code'
   const [recoveryStep, setRecoveryStep] = useState('request'); // 'request' | 'verify'
   const [recoveryCode, setRecoveryCode] = useState('');
   const [resetPassword, setResetPassword] = useState('');
@@ -120,85 +93,147 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
   const [recoveryError, setRecoveryError] = useState('');
   const [recoverySuccess, setRecoverySuccess] = useState('');
   const [recoveredGmail, setRecoveredGmail] = useState('');
-  const [recoveryEmailInput, setRecoveryEmailInput] = useState('');
 
-  // États d'action
+  // États d'action & partage
   const [copiedItem, setCopiedItem] = useState(null);
-
-  // États de personnalisation et de partage du message
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState('storytelling');
   const [customShareMessage, setCustomShareMessage] = useState('');
 
-  // Synchronisation des données du promoteur avec le cloud
-  const refreshPromoterData = async () => {
+  // Charger le promoteur depuis l'API (public d'abord, puis session privée si token valide)
+  const loadPromoterByIdentifier = async ({ id = '', code = '' }) => {
+    setIsSyncing(true);
+    setLookupError('');
+
     try {
-      await storageService.initCloudSync();
-    } catch {}
-    const fresh = getInitialPromoter();
-    if (fresh) {
-      setPromoter(fresh);
-      if (fresh.email && !selectedGmail) setSelectedGmail(fresh.email);
-      if ((fresh.payoutPhone || fresh.whatsapp) && !payoutPhone) {
-        setPayoutPhone(fresh.payoutPhone || fresh.whatsapp);
+      const pubRes = await storageService.getPromoterPublic({ id, code });
+      if (!pubRes.success || !pubRes.promoter) {
+        setPromoter(null);
+        setIsAuthenticated(false);
+        return false;
       }
+
+      const pubPromoter = pubRes.promoter;
+      setPromoter(pubPromoter);
+      setNeedsCodeEntry(false);
+
+      if (pubPromoter.status === 'BLOQUÉ') {
+        storageService.clearPromoterToken(pubPromoter.id, pubPromoter.codePromo);
+        setIsAuthenticated(false);
+        return true;
+      }
+
+      // Vérifier si un token promoteur signé est déjà présent sur cet appareil
+      const token = storageService.getPromoterToken(pubPromoter.id, pubPromoter.codePromo);
+      if (token) {
+        const meRes = await storageService.fetchPromoterMeAsync(pubPromoter.id, pubPromoter.codePromo);
+        if (meRes.success && meRes.promoter) {
+          setPromoter(meRes.promoter);
+          if (meRes.promoter.email) setSelectedGmail(meRes.promoter.email);
+          if (meRes.promoter.payoutPhone || meRes.promoter.whatsapp) {
+            setPayoutPhone(meRes.promoter.payoutPhone || meRes.promoter.whatsapp);
+          }
+          setIsAuthenticated(true);
+          return true;
+        }
+        setIsAuthenticated(false);
+      } else {
+        setIsAuthenticated(false);
+      }
+      return true;
+    } finally {
+      setIsSyncing(false);
     }
   };
 
   useEffect(() => {
     let isMounted = true;
+    const params = extractUrlParams();
 
-    const syncPromoterOnMount = async () => {
-      try {
-        setIsSyncing(true);
-        // Synchroniser avec Hostinger MySQL pour obtenir le mot de passe et profil à jour
-        await storageService.initCloudSync();
-
-        const freshPromoter = getInitialPromoter();
-        if (isMounted && freshPromoter) {
-          setPromoter(freshPromoter);
-          if (freshPromoter.email) setSelectedGmail(freshPromoter.email);
-          if (freshPromoter.payoutPhone || freshPromoter.whatsapp) {
-            setPayoutPhone(freshPromoter.payoutPhone || freshPromoter.whatsapp);
-          }
-          const idKey = `mrben_promoter_session_${freshPromoter.id}`;
-          const codeKey = freshPromoter.codePromo ? `mrben_promoter_session_${freshPromoter.codePromo.toUpperCase()}` : null;
-          const hasSession = localStorage.getItem(idKey) === 'active' ||
-                             sessionStorage.getItem(idKey) === 'active' ||
-                             (codeKey && localStorage.getItem(codeKey) === 'active') ||
-                             (codeKey && sessionStorage.getItem(codeKey) === 'active');
-          if (hasSession) {
-            setIsAuthenticated(true);
-          }
+    const init = async () => {
+      if (!params.id && !params.code) {
+        if (isMounted) {
+          setNeedsCodeEntry(true);
+          setIsSyncing(false);
         }
-      } catch (err) {
-        console.warn("Erreur synchro cloud portail promoteur:", err);
-      } finally {
-        if (isMounted) setIsSyncing(false);
+        return;
+      }
+      await loadPromoterByIdentifier(params);
+    };
+
+    init();
+
+    const handleHashChange = () => {
+      const nextParams = extractUrlParams();
+      if (nextParams.id || nextParams.code) {
+        loadPromoterByIdentifier(nextParams);
       }
     };
 
-    syncPromoterOnMount();
-
-    const handleStorage = () => refreshPromoterData();
-    const handleHash = () => {
-      const p = getInitialPromoter();
-      if (p) setPromoter(p);
+    const handleWindowFocus = async () => {
+      if (!isMounted || !promoter?.id || !isAuthenticated) return;
+      const meRes = await storageService.fetchPromoterMeAsync(promoter.id, promoter.codePromo);
+      if (isMounted && meRes.success && meRes.promoter) {
+        setPromoter(meRes.promoter);
+      } else if (isMounted && (meRes.authRequired || meRes.blocked)) {
+        setIsAuthenticated(false);
+        if (meRes.blocked) {
+          setPromoter(prev => prev ? { ...prev, status: 'BLOQUÉ' } : prev);
+        }
+      }
     };
-    window.addEventListener('storage', handleStorage);
-    window.addEventListener('hashchange', handleHash);
-    
-    // Détection des comptes Google sur l'appareil
+
+    window.addEventListener('hashchange', handleHashChange);
+    window.addEventListener('focus', handleWindowFocus);
+
     try {
       setSavedAccounts(storageService.getGoogleAccounts() || []);
     } catch {}
 
     return () => {
       isMounted = false;
-      window.removeEventListener('storage', handleStorage);
-      window.removeEventListener('hashchange', handleHash);
+      window.removeEventListener('hashchange', handleHashChange);
+      window.removeEventListener('focus', handleWindowFocus);
     };
+  }, [promoterIdParam]);
+
+  // Support du callback OAuth popup fallback (/oauth-callback.html)
+  const oauthPurposeRef = useRef('setup'); // 'setup' | 'recover'
+  const handleGoogleRecoveryTokenRef = useRef(null);
+
+  useEffect(() => {
+    const onOAuthMessage = (event) => {
+      if (event.origin !== window.location.origin) return;
+      if (event.data?.type === 'GOOGLE_AUTH_SUCCESS') {
+        if (oauthPurposeRef.current === 'recover' && event.data.accessToken) {
+          if (handleGoogleRecoveryTokenRef.current) {
+            handleGoogleRecoveryTokenRef.current(event.data.accessToken);
+          }
+        } else if (event.data.email) {
+          const clean = String(event.data.email).trim().toLowerCase();
+          setSelectedGmail(clean);
+          storageService.addGoogleAccount(clean, event.data.name || clean.split('@')[0]);
+          setSavedAccounts(storageService.getGoogleAccounts() || []);
+        }
+      }
+    };
+    window.addEventListener('message', onOAuthMessage);
+    return () => window.removeEventListener('message', onOAuthMessage);
   }, []);
+
+  const handleLookupByCode = async (e) => {
+    e.preventDefault();
+    const clean = lookupCodeInput.trim().toUpperCase();
+    if (!clean) {
+      setLookupError("Veuillez saisir votre code partenaire.");
+      return;
+    }
+    const found = await loadPromoterByIdentifier({ code: clean });
+    if (!found) {
+      setNeedsCodeEntry(true);
+      setLookupError(`Aucun espace partenaire trouvé pour le code "${clean}".`);
+    }
+  };
 
   // Handler Étape 1 : Validation du mot de passe initial
   const handleStep1Password = (e) => {
@@ -217,9 +252,10 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
     setSetupStep(2);
   };
 
-  // Handler Sélection directe Google OAuth (Comme dans le checkout / panier)
+  // Handler Sélection directe Google OAuth (Étape 2 onboarding)
   const handleGoogleSignIn = () => {
     setSetupError('');
+    oauthPurposeRef.current = 'setup';
     const googleClientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID;
 
     if (window.google?.accounts?.oauth2 && googleClientId) {
@@ -240,18 +276,18 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
                   storageService.addGoogleAccount(clean, userData.name || clean.split('@')[0]);
                   setSavedAccounts(storageService.getGoogleAccounts() || []);
                 }
-              } catch (e) {
-                console.error("Erreur profil Google:", e);
+              } catch {
+                setSetupError("Impossible de récupérer votre adresse Gmail.");
               }
             }
           }
         });
         tokenClient.requestAccessToken({ prompt: 'select_account' });
-      } catch (err) {
-        console.error("Erreur Google OAuth:", err);
+      } catch {
+        setSetupError("Erreur lors de l'ouverture de Google.");
       }
     } else if (googleClientId) {
-      const redirectUri = window.location.origin;
+      const redirectUri = `${window.location.origin}/oauth-callback.html`;
       const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(googleClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=email%20profile&prompt=select_account`;
       window.open(authUrl, 'GoogleSignIn', 'width=500,height=600');
     }
@@ -262,9 +298,9 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
     e.preventDefault();
     setSetupError('');
 
-    const finalEmail = (selectedGmail || manualEmailInput).trim().toLowerCase();
+    const finalEmail = selectedGmail.trim().toLowerCase();
     if (!finalEmail || !finalEmail.includes('@')) {
-      setSetupError("Veuillez sélectionner ou indiquer votre compte Gmail.");
+      setSetupError("Veuillez sélectionner votre compte Gmail.");
       return;
     }
     if (!payoutPhone || payoutPhone.trim().length < 6) {
@@ -273,16 +309,16 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
     }
 
     setIsSubmittingSetup(true);
-    const res = await storageService.setPromoterPassword(promoter.id, newPassword, finalEmail, payoutPhone);
+    const res = await storageService.setPromoterPassword(
+      promoter.id,
+      newPassword,
+      finalEmail,
+      payoutPhone,
+      promoter.codePromo
+    );
     setIsSubmittingSetup(false);
 
-    if (res.success) {
-      try {
-        localStorage.setItem(`mrben_promoter_session_${promoter.id}`, 'active');
-        if (promoter.codePromo) {
-          localStorage.setItem(`mrben_promoter_session_${promoter.codePromo.toUpperCase()}`, 'active');
-        }
-      } catch {}
+    if (res.success && res.promoter) {
       setPromoter(res.promoter);
       setIsAuthenticated(true);
     } else {
@@ -290,20 +326,20 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
     }
   };
 
-  // Handler connexion avec mot de passe
-  const handleLogin = (e) => {
+  // Handler connexion avec mot de passe (vérifié côté serveur)
+  const handleLogin = async (e) => {
     e.preventDefault();
     setLoginError('');
+    setIsLoggingIn(true);
 
-    const res = storageService.verifyPromoterLogin(promoter.id, loginPassword);
-    if (res.success) {
-      try {
-        localStorage.setItem(`mrben_promoter_session_${promoter.id}`, 'active');
-        if (promoter.codePromo) {
-          localStorage.setItem(`mrben_promoter_session_${promoter.codePromo.toUpperCase()}`, 'active');
-        }
-      } catch {}
+    const res = await storageService.loginPromoterAsync(promoter.id || promoter.codePromo, loginPassword);
+    setIsLoggingIn(false);
+
+    if (res.success && res.promoter) {
+      setPromoter(res.promoter);
       setIsAuthenticated(true);
+    } else if (res.needsSetup) {
+      setPromoter(prev => prev ? { ...prev, hasPassword: false } : prev);
     } else {
       setLoginError(res.message || "Mot de passe incorrect.");
     }
@@ -311,91 +347,33 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
 
   // Handler déconnexion
   const handleLogout = () => {
-    try {
-      if (promoter?.id) {
-        localStorage.removeItem(`mrben_promoter_session_${promoter.id}`);
-        sessionStorage.removeItem(`mrben_promoter_session_${promoter.id}`);
-      }
-      if (promoter?.codePromo) {
-        localStorage.removeItem(`mrben_promoter_session_${promoter.codePromo.toUpperCase()}`);
-        sessionStorage.removeItem(`mrben_promoter_session_${promoter.codePromo.toUpperCase()}`);
-      }
-    } catch {}
+    storageService.clearPromoterToken(promoter?.id, promoter?.codePromo);
     setIsAuthenticated(false);
     setLoginPassword('');
   };
 
-  // 1. Demande d'envoi du code de confirmation à 6 chiffres sur Gmail
-  const handleSendRecoveryCode = async () => {
-    setRecoveryError('');
-    setRecoverySuccess('');
-
-    const targetEmail = (promoter?.email || recoveryEmailInput || selectedGmail || '').trim();
-    if (!targetEmail || !targetEmail.includes('@')) {
-      setRecoveryError("Veuillez renseigner une adresse Gmail valide.");
-      return;
-    }
-
+  // Récupération par jeton Google vérifié côté serveur
+  const processGoogleRecoveryToken = async (accessToken) => {
     setIsSendingCode(true);
-    const res = await storageService.sendPromoterResetCode(
-      promoter?.id, 
-      targetEmail, 
-      promoter?.codePromo
-    );
+    setRecoveryError('');
+    const checkRes = await storageService.findPromoterByGoogle(accessToken, promoter?.codePromo || '');
     setIsSendingCode(false);
 
-    if (res.success) {
-      setMaskedGmail(res.maskedEmail || targetEmail);
+    if (checkRes.success && checkRes.promoter) {
+      setPromoter(checkRes.promoter);
+      setRecoveredGmail(checkRes.promoter.email || '');
       setRecoveryStep('verify');
-      setRecoverySuccess(res.message || "Un code de confirmation à 6 chiffres a été envoyé sur votre adresse Gmail.");
+      setRecoverySuccess(`Compte validé (${checkRes.promoter.email}) ! Définissez votre nouveau mot de passe.`);
     } else {
-      setRecoveryError(res.error || "Impossible d'envoyer le code sur votre adresse Gmail.");
+      setRecoveryError(checkRes.error || "Ce compte Google n'est associé à aucun compte promoteur officiel.");
     }
   };
+  handleGoogleRecoveryTokenRef.current = processGoogleRecoveryToken;
 
-  // 2. Validation du code reçu par e-mail et mise à jour du mot de passe
-  const handleConfirmResetCode = async (e) => {
-    e.preventDefault();
-    setRecoveryError('');
-    setRecoverySuccess('');
-
-    const cleanCode = String(recoveryCode).trim();
-    if (!cleanCode || cleanCode.length !== 6) {
-      setRecoveryError("Veuillez saisir le code complet à 6 chiffres reçu par e-mail.");
-      return;
-    }
-
-    if (!resetPassword || resetPassword.length < 4) {
-      setRecoveryError("Le nouveau mot de passe doit comporter au moins 4 caractères.");
-      return;
-    }
-
-    setIsVerifyingCode(true);
-    const res = await storageService.verifyPromoterResetCode(promoter?.id, cleanCode, resetPassword);
-    setIsVerifyingCode(false);
-
-    if (res.success) {
-      if (res.promoter) {
-        setPromoter(res.promoter);
-      }
-      setLoginPassword(resetPassword);
-      setIsRecovering(false);
-      setRecoveryStep('request');
-      setRecoveryCode('');
-      setResetPassword('');
-      try {
-        localStorage.setItem(`mrben_promoter_session_${promoter?.id}`, 'active');
-      } catch {}
-      setIsAuthenticated(true);
-    } else {
-      setRecoveryError(res.error || "Code de confirmation incorrect ou expiré.");
-    }
-  };
-
-  // 1-clic : vérification instantanée avec Google OAuth
   const handleRecoverWithGoogle = () => {
     setRecoveryError('');
     setRecoverySuccess('');
+    oauthPurposeRef.current = 'recover';
     const googleClientId = import.meta.env?.VITE_GOOGLE_CLIENT_ID;
 
     if (window.google?.accounts?.oauth2 && googleClientId) {
@@ -405,46 +383,42 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
           scope: 'email profile',
           callback: async (tokenResponse) => {
             if (tokenResponse && tokenResponse.access_token) {
-              try {
-                setIsSendingCode(true);
-                const res = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                  headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
-                });
-                const userData = await res.json();
-                setIsSendingCode(false);
-
-                if (userData.email) {
-                  const verifiedEmail = userData.email.trim().toLowerCase();
-
-                  // Vérifier si cette adresse Gmail est associée à un compte promoteur
-                  const checkRes = await storageService.findPromoterByGoogle(verifiedEmail, promoter?.codePromo || '');
-                  if (checkRes.success && checkRes.promoter) {
-                    setPromoter(checkRes.promoter);
-                    setRecoveredGmail(verifiedEmail);
-                    setRecoveryStep('verify');
-                    setRecoverySuccess(`Compte validé (${verifiedEmail}) ! Définissez votre mot de passe.`);
-                  } else {
-                    setRecoveryError(checkRes.error || `Ce compte Google (${verifiedEmail}) n'est associé à aucun compte promoteur officiel.`);
-                  }
-                } else {
-                  setRecoveryError("Impossible de récupérer l'adresse Gmail.");
-                }
-              } catch (e) {
-                setIsSendingCode(false);
-                setRecoveryError("Erreur lors de la vérification Google.");
-              }
+              await processGoogleRecoveryToken(tokenResponse.access_token);
             }
           }
         });
         tokenClient.requestAccessToken({ prompt: 'select_account' });
-      } catch (err) {
+      } catch {
         setRecoveryError("Impossible d'ouvrir la fenêtre Google.");
       }
+    } else if (googleClientId) {
+      const redirectUri = `${window.location.origin}/oauth-callback.html`;
+      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(googleClientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=token&scope=email%20profile&prompt=select_account`;
+      window.open(authUrl, 'GoogleSignIn', 'width=500,height=600');
     } else {
-      setRecoveryError("Le service Google est en cours de chargement. Veuillez patienter une seconde et réessayer.");
+      setRecoveryError("Service Google indisponible. Utilisez la récupération par code Gmail.");
     }
   };
 
+  // Alternative : envoi d'un code à 6 chiffres sur le Gmail enregistré du promoteur
+  const handleSendRecoveryEmailCode = async () => {
+    setRecoveryError('');
+    setRecoverySuccess('');
+    setIsSendingCode(true);
+    const res = await storageService.sendPromoterResetCode(promoter?.id, '', promoter?.codePromo);
+    setIsSendingCode(false);
+
+    if (res.success) {
+      setMaskedGmail(res.maskedEmail || promoter?.maskedEmail || 'votre adresse Gmail');
+      setRecoveryMode('email_code');
+      setRecoveryStep('verify');
+      setRecoverySuccess(res.message || "Code à 6 chiffres envoyé sur votre adresse Gmail.");
+    } else {
+      setRecoveryError(res.error || "Impossible d'envoyer le code par e-mail.");
+    }
+  };
+
+  // Enregistrement du nouveau mot de passe (après Google vérifié OU code 6 chiffres)
   const handleSaveResetPassword = async (e) => {
     e.preventDefault();
     setRecoveryError('');
@@ -454,29 +428,48 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
       return;
     }
 
-    const res = await storageService.setPromoterPassword(promoter.id, resetPassword, recoveredGmail || promoter.email);
-    if (res.success) {
-      setRecoverySuccess("Mot de passe mis à jour ! Vous êtes connecté.");
-      setLoginPassword(resetPassword);
+    setIsVerifyingCode(true);
+    let res;
+    if (recoveryMode === 'email_code') {
+      const cleanCode = String(recoveryCode).trim();
+      if (cleanCode.length !== 6) {
+        setIsVerifyingCode(false);
+        setRecoveryError("Veuillez saisir le code complet à 6 chiffres reçu par e-mail.");
+        return;
+      }
+      res = await storageService.verifyPromoterResetCode(promoter.id, cleanCode, resetPassword);
+    } else {
+      res = await storageService.setPromoterPassword(
+        promoter.id,
+        resetPassword,
+        recoveredGmail || promoter.email || '',
+        '',
+        promoter.codePromo
+      );
+    }
+    setIsVerifyingCode(false);
+
+    if (res && res.success && res.promoter) {
+      setPromoter(res.promoter);
+      setLoginPassword('');
+      setResetPassword('');
+      setRecoveryCode('');
       setIsRecovering(false);
       setRecoveryStep('request');
-      setPromoter(res.promoter);
-      try {
-        localStorage.setItem(`mrben_promoter_session_${promoter?.id}`, 'active');
-      } catch {}
+      setRecoveryMode('google');
       setIsAuthenticated(true);
     } else {
-      setRecoveryError("Erreur lors de la réinitialisation.");
+      setRecoveryError(res?.error || res?.message || "Erreur lors de la réinitialisation.");
     }
   };
 
-  const handleCopy = (text, typeKey) => {
-    navigator.clipboard.writeText(text);
+  const handleCopy = async (text, typeKey) => {
+    await copyToClipboard(text);
     setCopiedItem(typeKey);
     setTimeout(() => setCopiedItem(null), 2500);
   };
 
-  const referralLink = `${window.location.origin}/?promo=${promoter?.codePromo || ''}&pct=${promoter?.reductionPct || 20}&tab=formations#formations`;
+  const referralLink = `${window.location.origin}/?promo=${promoter?.codePromo || ''}&tab=formations#formations`;
 
   const getShareTemplates = (p, link) => {
     const code = p?.codePromo || 'PROMO';
@@ -528,21 +521,16 @@ export function PromoterPortal({ onClose, promoterIdParam }) {
     setCustomShareMessage(activeTemplate.message);
   };
 
-  // PARTAGE NATIVE SMARTPHONE (WHATSAPP, TIKTOK, FACEBOOK, INSTAGRAM, TELEGRAM, ETC.)
   const handleShareNative = async (customText) => {
     const textToSend = customText || activeMessage;
     if (typeof navigator !== 'undefined' && navigator.share) {
       try {
-        // Envoi du message complet sans paramètre url séparé pour empêcher les réseaux de tronquer le message
-        await navigator.share({
-          text: textToSend,
-        });
-      } catch (err) {
+        await navigator.share({ text: textToSend });
+      } catch {
         // Annulé par l'utilisateur
       }
     } else {
-      // Fallback automatique sur PC : copie dans le presse-papier avec confirmation
-      handleCopy(textToSend, 'share_all');
+      await handleCopy(textToSend, 'share_all');
     }
   };
 
@@ -570,28 +558,74 @@ Merci de procéder au versement de mes gains.`;
     window.open(mailtoUrl, '_blank');
   };
 
-  if (!promoter) {
-    if (isSyncing) {
-      return (
-        <div className="promoter-page-backdrop">
-          <div className="promoter-auth-box">
-            <div className="auth-header-card">
-              <div className="brand-logo-mark purple">MB</div>
-              <h2>Espace Partenaire Promoteur</h2>
-              <p className="auth-subtitle">Plateforme Officielle Mr Ben</p>
-            </div>
-            <div className="auth-form-card promoter-syncing-card">
-              <div className="promoter-sync-inner">
-                <Loader2 size={32} className="btn-spinner text-gold" />
-                <h4 style={{ margin: '0.8rem 0 0.3rem 0', color: '#f8fafc', fontSize: '1rem' }}>Vérification de votre espace</h4>
-                <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.82rem' }}>Connexion sécurisée en cours avec le serveur...</p>
-              </div>
+  // État chargement initial
+  if (isSyncing && !promoter) {
+    return (
+      <div className="promoter-page-backdrop">
+        <div className="promoter-auth-box">
+          <div className="auth-header-card">
+            <div className="brand-logo-mark purple">MB</div>
+            <h2>Espace Partenaire Promoteur</h2>
+            <p className="auth-subtitle">Plateforme Officielle Mr Ben</p>
+          </div>
+          <div className="auth-form-card promoter-syncing-card">
+            <div className="promoter-sync-inner">
+              <Loader2 size={32} className="btn-spinner text-gold" />
+              <h4 style={{ margin: '0.8rem 0 0.3rem 0', color: '#f8fafc', fontSize: '1rem' }}>Vérification de votre espace</h4>
+              <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.82rem' }}>Connexion sécurisée en cours avec le serveur...</p>
             </div>
           </div>
         </div>
-      );
-    }
+      </div>
+    );
+  }
 
+  // Aucun code fourni dans l'URL : proposer une saisie propre du Code Partenaire
+  if (!promoter && needsCodeEntry) {
+    return (
+      <div className="promoter-page-backdrop">
+        <div className="promoter-auth-box">
+          <div className="auth-header-card">
+            <div className="brand-logo-mark purple">MB</div>
+            <h2>Espace Partenaire Promoteur</h2>
+            <p className="auth-subtitle">Plateforme Officielle Mr Ben</p>
+          </div>
+          <form onSubmit={handleLookupByCode} className="auth-form-card">
+            <p className="auth-step-instruction">
+              Saisissez votre <strong>Code Promo Partenaire</strong> pour ouvrir votre espace privé.
+            </p>
+            {lookupError && <div className="auth-error-pill">{lookupError}</div>}
+            <div className="auth-input-group">
+              <label>Votre Code Partenaire :</label>
+              <div className="input-password-wrapper">
+                <input
+                  type="text"
+                  placeholder="Ex: BEN200"
+                  value={lookupCodeInput}
+                  onChange={(e) => {
+                    setLookupCodeInput(e.target.value.toUpperCase().replace(/\s+/g, ''));
+                    setLookupError('');
+                  }}
+                  required
+                  autoFocus
+                />
+              </div>
+            </div>
+            <button type="submit" className="btn-promoter-primary purple">
+              <span>Continuer</span>
+              <ArrowRight size={15} />
+            </button>
+            <button type="button" className="btn-promoter-link" onClick={onClose}>
+              Retourner sur le site
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // Promoteur inexistant
+  if (!promoter) {
     return (
       <div className="promoter-page-backdrop">
         <div className="promoter-card-modal">
@@ -600,7 +634,48 @@ Merci de procéder au versement de mes gains.`;
           </div>
           <h3>Espace Promoteur Introuvable</h3>
           <p>Le compte promoteur demandé n'existe pas ou le lien est incomplet.</p>
-          <button className="btn-promoter-primary gold" onClick={onClose}>
+          <button
+            type="button"
+            className="btn-promoter-primary purple"
+            onClick={() => {
+              setNeedsCodeEntry(true);
+              setLookupError('');
+            }}
+            style={{ marginBottom: '0.5rem' }}
+          >
+            Saisir mon Code Partenaire
+          </button>
+          <button type="button" className="btn-promoter-link" onClick={onClose}>
+            Retourner au site
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // Compte bloqué par l'administration
+  if (promoter.status === 'BLOQUÉ') {
+    return (
+      <div className="promoter-page-backdrop">
+        <div className="promoter-card-modal">
+          <div className="promoter-badge-icon purple">
+            <Ban size={22} />
+          </div>
+          <h3>Compte Partenaire Suspendu</h3>
+          <p>
+            L'accès au compte partenaire <strong>{promoter.codePromo}</strong> est actuellement suspendu par l'administration.
+          </p>
+          <a
+            href={`https://wa.me/2290199728385?text=${encodeURIComponent(`Bonjour Mr Ben, mon espace partenaire (${promoter.codePromo}) est suspendu et je souhaite faire le point.`)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn-whatsapp-direct-assist"
+            style={{ marginBottom: '0.6rem' }}
+          >
+            <MessageCircle size={15} />
+            <span>Contacter Mr Ben sur WhatsApp</span>
+          </a>
+          <button type="button" className="btn-promoter-link" onClick={onClose}>
             Retourner au site
           </button>
         </div>
@@ -609,12 +684,11 @@ Merci de procéder au versement de mes gains.`;
   }
 
   const promoterInitials = `${(promoter?.prenom?.[0] || 'P')}${(promoter?.nom?.[0] || 'M')}`.toUpperCase();
+  const hasPasswordSet = Boolean(promoter?.hasPassword);
 
   return (
     <div className="promoter-page-backdrop">
-      
       {!isAuthenticated ? (
-        /* ÉCRAN DE CONNEXION / INITIALISATION DU MOT DE PASSE */
         <div className="promoter-auth-box">
           <div className="auth-header-card">
             <div className="brand-logo-mark purple">MB</div>
@@ -623,7 +697,6 @@ Merci de procéder au versement de mes gains.`;
           </div>
 
           {isRecovering ? (
-            /* RÉCUPÉRATION DU MOT DE PASSE PAR CODE GMAIL */
             <div className="auth-form-card">
               <div className="welcome-promoter-badge">
                 <KeyRound size={14} className="text-gold" />
@@ -634,24 +707,21 @@ Merci de procéder au versement de mes gains.`;
               {recoverySuccess && <div className="auth-success-pill">{recoverySuccess}</div>}
 
               {recoveryStep === 'request' ? (
-                /* ÉTAPE A : SÉLECTION DU COMPTE GMAIL */
                 <div className="recovery-inner-col">
                   <div className="auth-notice-alert">
                     <Mail size={16} />
                     <span>
-                      Sélectionnez votre compte Gmail officiel pour vérifier votre identité et réinitialiser votre mot de passe immédiatement.
+                      Vérifiez votre identité via votre compte Google officiel ou par code de confirmation envoyé sur votre Gmail{promoter.maskedEmail ? ` (${promoter.maskedEmail})` : ''}.
                     </span>
                   </div>
 
-                  <p className="auth-step-instruction">
-                    Cliquez sur le bouton ci-dessous pour choisir votre compte Gmail associé à votre espace promoteur.
-                  </p>
-
-                  {/* Bouton unique principal pour sélectionner Gmail */}
                   <button 
                     type="button" 
                     className="btn-promoter-primary purple"
-                    onClick={handleRecoverWithGoogle}
+                    onClick={() => {
+                      setRecoveryMode('google');
+                      handleRecoverWithGoogle();
+                    }}
                     disabled={isSendingCode}
                   >
                     <svg viewBox="0 0 24 24" width="18" height="18" style={{ background: '#ffffff', borderRadius: '50%', padding: '2px', flexShrink: 0 }}>
@@ -663,6 +733,18 @@ Merci de procéder au versement de mes gains.`;
                     <span>{isSendingCode ? "Vérification en cours..." : "Sélectionner mon compte Gmail"}</span>
                     <ArrowRight size={15} />
                   </button>
+
+                  {promoter.maskedEmail && (
+                    <button
+                      type="button"
+                      className="btn-google-native-select"
+                      onClick={handleSendRecoveryEmailCode}
+                      disabled={isSendingCode}
+                    >
+                      <Mail size={15} />
+                      <span>Recevoir un code à 6 chiffres par Gmail</span>
+                    </button>
+                  )}
 
                   <a 
                     href={`https://wa.me/2290199728385?text=${encodeURIComponent("Bonjour Mr Ben, j'ai besoin d'aide pour réinitialiser mon mot de passe partenaire (Code promo: " + (promoter?.codePromo || "") + ").")}`}
@@ -684,18 +766,33 @@ Merci de procéder au versement de mes gains.`;
                   </button>
                 </div>
               ) : (
-                /* ÉTAPE B : NOUVEAU MOT DE PASSE VALIDÉ PAR GOOGLE */
                 <form onSubmit={handleSaveResetPassword} className="auth-inner-form">
                   <div className="auth-notice-alert green">
                     <CheckCircle2 size={16} />
                     <span>
-                      Compte Google vérifié : <strong>{recoveredGmail || promoter.email}</strong>
+                      {recoveryMode === 'email_code'
+                        ? <>Code envoyé à : <strong>{maskedGmail}</strong></>
+                        : <>Compte Google vérifié : <strong>{recoveredGmail || promoter.email}</strong></>}
                     </span>
                   </div>
 
-                  <p className="auth-step-instruction">
-                    Identité confirmée pour <strong>{promoter.prenom} {promoter.nom}</strong>. Définissez votre nouveau mot de passe secret :
-                  </p>
+                  {recoveryMode === 'email_code' && (
+                    <div className="auth-input-group">
+                      <label>Code de confirmation (6 chiffres) :</label>
+                      <div className="input-password-wrapper">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          placeholder="Ex: 482910"
+                          value={recoveryCode}
+                          onChange={(e) => setRecoveryCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                          required
+                          autoFocus
+                        />
+                      </div>
+                    </div>
+                  )}
 
                   <div className="auth-input-group">
                     <label>Nouveau mot de passe :</label>
@@ -706,7 +803,7 @@ Merci de procéder au versement de mes gains.`;
                         value={resetPassword}
                         onChange={(e) => setResetPassword(e.target.value)}
                         required
-                        autoFocus
+                        autoFocus={recoveryMode !== 'email_code'}
                       />
                       <button 
                         type="button" 
@@ -730,26 +827,22 @@ Merci de procéder au versement de mes gains.`;
                   <button 
                     type="button" 
                     className="btn-promoter-link"
-                    onClick={() => { setIsRecovering(false); setRecoveryStep('request'); setRecoveryError(''); setRecoverySuccess(''); }}
+                    onClick={() => {
+                      setIsRecovering(false);
+                      setRecoveryStep('request');
+                      setRecoveryMode('google');
+                      setRecoveryError('');
+                      setRecoverySuccess('');
+                    }}
                   >
                     Annuler et retourner
                   </button>
                 </form>
               )}
             </div>
-          ) : (isSyncing && !promoter?.password) ? (
-            <div className="auth-form-card promoter-syncing-card">
-              <div className="promoter-sync-inner">
-                <Loader2 size={32} className="btn-spinner text-gold" />
-                <h4 style={{ margin: '0.8rem 0 0.3rem 0', color: '#f8fafc', fontSize: '1rem' }}>Vérification de votre espace</h4>
-                <p style={{ margin: 0, color: '#94a3b8', fontSize: '0.82rem' }}>Connexion sécurisée en cours avec le serveur...</p>
-              </div>
-            </div>
-          ) : !promoter?.password ? (
+          ) : !hasPasswordSet ? (
             /* PREMIÈRE CONNEXION : ONBOARDING EN 2 ÉTAPES */
             <div className="auth-form-card">
-              
-              {/* Indicateur d'étape */}
               <div className="setup-steps-header">
                 <div className={`step-pill ${setupStep === 1 ? 'active' : 'done'}`}>
                   <span className="step-num">1</span>
@@ -763,7 +856,6 @@ Merci de procéder au versement de mes gains.`;
               </div>
 
               {setupStep === 1 ? (
-                /* ÉTAPE 1 : DÉFINITION DU MOT DE PASSE */
                 <form onSubmit={handleStep1Password} className="auth-inner-form">
                   <div className="welcome-promoter-badge">
                     <Sparkles size={14} className="text-gold" />
@@ -776,7 +868,7 @@ Merci de procéder au versement de mes gains.`;
                   </div>
 
                   <p className="auth-step-instruction">
-                    Définissez votre mot de passe secret. Il sera enregistré pour toutes vos prochaines connexions.
+                    Définissez votre mot de passe secret. Il sera enregistré de manière sécurisée pour toutes vos prochaines connexions.
                   </p>
 
                   {setupError && <div className="auth-error-pill">{setupError}</div>}
@@ -825,7 +917,6 @@ Merci de procéder au versement de mes gains.`;
                   </button>
                 </form>
               ) : (
-                /* ÉTAPE 2 : SÉLECTION GMAIL & NUMÉRO RETRAIT */
                 <form onSubmit={handleStep2CompleteProfile} className="auth-inner-form">
                   <div className="welcome-promoter-badge">
                     <ShieldCheck size={14} className="text-sky" />
@@ -838,7 +929,6 @@ Merci de procéder au versement de mes gains.`;
 
                   {setupError && <div className="auth-error-pill">{setupError}</div>}
 
-                  {/* Choix direct du Gmail via le système (Google 1-clic) */}
                   <div className="auth-input-group">
                     <label>Votre compte Gmail (Sélection en 1 clic) :</label>
 
@@ -877,7 +967,6 @@ Merci de procéder au versement de mes gains.`;
                           <span>Sélectionner mon compte Google</span>
                         </button>
 
-                        {/* Comptes déjà enregistrés sur le mobile si existants */}
                         {savedAccounts && savedAccounts.length > 0 && (
                           <div className="saved-accounts-strip">
                             <span className="saved-lbl">Ou choisir un compte détecté :</span>
@@ -899,7 +988,6 @@ Merci de procéder au versement de mes gains.`;
                     )}
                   </div>
 
-                  {/* Numéro de téléphone Mobile Money de retrait */}
                   <div className="auth-input-group">
                     <label>Numéro de retrait Mobile Money (MTN / Moov / Wave) :</label>
                     <div className="input-phone-wrapper">
@@ -934,7 +1022,7 @@ Merci de procéder au versement de mes gains.`;
               )}
             </div>
           ) : (
-            /* VISITES SUIVANTES : CONNEXION RAPIDE */
+            /* VISITES SUIVANTES : CONNEXION SÉCURISÉE SERVEUR */
             <form onSubmit={handleLogin} className="auth-form-card">
               <div className="welcome-promoter-badge">
                 <span>Bonjour, <strong>{promoter.prenom}</strong></span>
@@ -953,7 +1041,12 @@ Merci de procéder au versement de mes gains.`;
                   <button 
                     type="button" 
                     className="btn-forgot-pwd"
-                    onClick={() => { setIsRecovering(true); setRecoveryError(''); setRecoverySuccess(''); }}
+                    onClick={() => {
+                      setIsRecovering(true);
+                      setRecoveryStep('request');
+                      setRecoveryError('');
+                      setRecoverySuccess('');
+                    }}
                   >
                     Mot de passe oublié ?
                   </button>
@@ -966,6 +1059,7 @@ Merci de procéder au versement de mes gains.`;
                     onChange={(e) => setLoginPassword(e.target.value)}
                     required
                     autoFocus
+                    disabled={isLoggingIn}
                   />
                   <button 
                     type="button" 
@@ -977,9 +1071,9 @@ Merci de procéder au versement de mes gains.`;
                 </div>
               </div>
 
-              <button type="submit" className="btn-promoter-primary purple">
-                <span>Accéder à mon espace</span>
-                <ArrowRight size={15} />
+              <button type="submit" className="btn-promoter-primary purple" disabled={isLoggingIn}>
+                <span>{isLoggingIn ? "Vérification..." : "Accéder à mon espace"}</span>
+                {isLoggingIn ? <Loader2 size={15} className="btn-spinner" /> : <ArrowRight size={15} />}
               </button>
 
               <button type="button" className="btn-promoter-link" onClick={onClose}>
@@ -987,13 +1081,10 @@ Merci de procéder au versement de mes gains.`;
               </button>
             </form>
           )}
-
         </div>
       ) : (
         /* TABLEAU DE BORD PERSONNEL DU PROMOTEUR */
         <div className="promoter-dashboard-container">
-          
-          {/* Header Dashboard Épuré & Professionnel */}
           <header className="promoter-topbar">
             <div className="topbar-brand-left">
               <div className="topbar-avatar-badge" title={`${promoter.prenom} ${promoter.nom}`}>
@@ -1036,10 +1127,8 @@ Merci de procéder au versement de mes gains.`;
             </div>
           </header>
 
-          {/* Corps de la page */}
           <main className="promoter-main-body">
-            
-            {/* Bannière de Bienvenue & Code Promo (Compacte & Moderne) */}
+            {/* Bannière Code Promo */}
             <div className="promoter-promo-card">
               <div className="promo-card-left">
                 <div className="promo-kicker-row">
@@ -1088,9 +1177,8 @@ Merci de procéder au versement de mes gains.`;
               </div>
             </div>
 
-            {/* Grille des 4 Métriques Clés (Compacte & Design Fin) */}
+            {/* Grille des 4 Métriques Clés */}
             <div className="promoter-kpi-grid">
-              
               <div className="kpi-metric-card">
                 <div className="kpi-metric-top">
                   <span className="kpi-metric-label">Ventes Réalisées</span>
@@ -1136,7 +1224,6 @@ Merci de procéder au versement de mes gains.`;
                   <span>De part sur le montant payé</span>
                 </div>
               </div>
-
             </div>
 
             {/* Lien direct d'invitation */}
@@ -1167,7 +1254,7 @@ Merci de procéder au versement de mes gains.`;
               </div>
             </div>
 
-            {/* Tableau de l'historique des ventes */}
+            {/* Historique des ventes */}
             <div className="promoter-section-card">
               <div className="section-card-head">
                 <div className="head-icon-box"><Clock size={14} /></div>
@@ -1249,7 +1336,6 @@ Merci de procéder au versement de mes gains.`;
                 </button>
               </div>
             </div>
-
           </main>
         </div>
       )}
@@ -1280,7 +1366,6 @@ Merci de procéder au versement de mes gains.`;
               </button>
             </div>
 
-            {/* SÉLECTEUR DE MODÈLES DE MESSAGES */}
             <div className="share-templates-section">
               <label className="share-section-label">Modèles de messages prêts à l'emploi :</label>
               <div className="share-templates-pills">
@@ -1298,7 +1383,6 @@ Merci de procéder au versement de mes gains.`;
               </div>
             </div>
 
-            {/* ZONE D'ÉDITION DU MESSAGE PERSONNALISÉ */}
             <div className="share-editor-section">
               <div className="share-editor-header">
                 <label htmlFor="customShareTextarea" className="share-section-label">
@@ -1333,7 +1417,6 @@ Merci de procéder au versement de mes gains.`;
               </div>
             </div>
 
-            {/* BOUTONS D'ACTION DE PARTAGE */}
             <div className="share-modal-actions-grid">
               <button
                 type="button"

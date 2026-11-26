@@ -25,25 +25,42 @@ export const BOOKS_DATA = [
             title: "Vue d'ensemble : Ce que résume cette formation",
             heroImage: "/images/formation/lessons/bd_etape1_vue_ensemble.jpg",
             type: "intro",
-            content: `### Bienvenue dans ma méthode de création
+            content: `### Bienvenue dans la méthode complète de Mr Ben
 
-Aujourd'hui, des millions de personnes passent leur temps à faire défiler leur fil d'actualité sur Facebook, TikTok ou Instagram. Une simple belle image retient l'attention deux secondes, puis on l'oublie.
+Aujourd'hui, des millions de personnes parcourent chaque soir leur fil d'actualité sur Facebook, TikTok ou Instagram. Une simple jolie image attire le regard deux secondes, puis disparaît aussitôt dans l'oubli.
 
-Ce qui fait la vraie différence, ce qui crée une communauté fidèle de milliers de personnes qui reviennent chaque soir attendre votre publication, c'est **l'art de raconter une histoire**.
+Ce qui fait toute la différence — ce qui bâtit une véritable communauté de milliers d'abonnés fidèles qui attendent impatiemment votre publication du soir — c'est **l'art de raconter un feuilleton visuel**, épisode après épisode, avec des personnages reconnaissables, des émotions sincères et un suspense bien dosé.
 
-Dans cette formation, je ne vais pas simplement vous montrer comment taper du texte dans une intelligence artificielle. Je vais vous transmettre ma méthode complète pour transformer vos idées en véritables feuilletons visuels, épisode par épisode, avec des personnages attachants et un suspense qui captive.
+Dans cette formation, nous n'allons pas simplement vous apprendre à taper quelques mots dans une intelligence artificielle. Je vais vous transmettre **ma méthode complète de A à Z**, exactement telle que je l'applique au quotidien, afin que vous puissiez imaginer vos propres histoires, générer des visuels d'une qualité remarquable et les transformer en véritables bandes dessinées professionnelles depuis votre téléphone.
 
-#### Ce que vous allez maîtriser pas à pas :
+---
 
-Cette formation est construite comme un parcours progressif en 4 étapes indispensables :
+#### Ce que vous allez découvrir et mettre en pratique
 
-* **Étape 1 : Le Scénario & Le Suspense** — Comment trouver une idée forte, la découper en épisodes courts et maîtriser l'art du cliffhanger pour déclencher des centaines de commentaires.
-* **Étape 2 : L'Art du Master Prompt & La Cohérence des Personnages** — Comment apprêter ChatGPT avec notre exemplaire de référence pour générer des prompts longs et somptueux, et verrouiller l'ADN visuel de vos héros pour garder les mêmes visages sur toute la série.
-* **Étape 3 : L'Incrustation des Textes & Bulles de Dialogue** — La méthode pour ajouter des bulles de discussion soignées et professionnelles sans masquer les expressions ni gâcher l'image.
-* **Étape 4 : La Stratégie de Publication & Croissance sur les Réseaux** — Rythme de 2 à 4 publications par jour, animation active de votre communauté et le tremplin des vidéos IA pour faire exploser vos abonnés.
+Cette formation a été pensée comme un livre pratique progressif, divisé en **4 grandes étapes complémentaires**. Vous n'avez rien à deviner : chaque étape s'appuie sur la précédente et vous trouverez à l'intérieur des **modèles de prompts complets prêts à copier**, des **captures d'écran réelles** et un **cas pratique intégral** :
 
-Vous n'avez pas besoin de savoir dessiner, ni d'avoir un ordinateur sophistiqué. Avec un simple téléphone et de la méthode, vous avez entre les mains tout ce qu'il faut pour commencer.`,
-            tip: "Prenez le temps d'assimiler chaque étape dans l'ordre. La qualité d'une image commence toujours par la clarté de l'histoire dans votre tête."
+* **Étape 1 : Le Scénario & Le Suspense (Pages 2 à 5)**
+  Vous apprendrez comment trouver des idées d'histoires inspirées de la vie réelle qui touchent immédiatement votre public, quels sont les 3 piliers visuels d'une planche réussie, comment utiliser le *ralenti narratif* pour tenir sur 50 à 100 épisodes, et comment écrire des questions *cliffhangers* qui déclenchent des centaines de commentaires.
+
+* **Étape 2 : Le Duo ChatGPT & Google Gemini + Cohérence des Personnages (Pages 6 à 8)**
+  Vous découvrirez pourquoi il faut séparer l'outil qui rédige (ChatGPT) de l'outil qui crée l'image (Google Gemini). Je vous fournis mon **message de cadrage officiel** ainsi que mon **Master Prompt de référence** pour verrouiller l'ADN visuel de vos héros. Nous suivrons ensuite un **cas pratique complet en 3 scènes enchaînées** (*Ariel et sa voisine à Abomey-Calavi*) pour vous montrer concrètement comment garder exactement les mêmes visages d'un épisode à l'autre.
+
+* **Étape 3 : L'Incrustation des Textes & Bulles de Dialogue (Pages 9 à 10)**
+  Une image sans texte reste muette. Vous apprendrez toutes les règles professionnelles pour poser vos bulles sans jamais cacher les visages, utiliser la numérotation de lecture (\`1-\`, \`2-\`), puis suivre un **tutoriel guidé en 13 étapes avec captures d'écran** sur l'application mobile gratuite *« Ajouter du texte »* jusqu'à l'exportation finale en haute qualité.
+
+* **Étape 4 : La Stratégie de Publication & Croissance sur les Réseaux (Page 11)**
+  Créer de belles planches ne suffit pas si personne ne les voit. Vous saurez exactement combien de fois publier chaque jour, comment alterner vos épisodes de feuilleton et vos publications d'animation, et comment activer l'algorithme dès les premières minutes pour faire grandir votre page.
+
+---
+
+#### Comment suivre cette formation efficacement ?
+
+Vous n'avez besoin **ni de savoir dessiner, ni d'ordinateur, ni d'abonnement payant**. Un simple smartphone, une connexion internet et les outils gratuits présentés au fil des chapitres suffisent largement.
+
+Prenez le temps de lire les chapitres dans l'ordre, sans sauter d'étape : dans chaque leçon, je vous explique d'abord le principe clairement, je vous montre ensuite un schéma ou une démonstration concrète, et vous n'aurez plus qu'à appliquer tranquillement à votre rythme.
+
+[[DIAGRAM:bd-roadmap]]`,
+            tip: "Prenez le temps d'assimiler chaque étape dans l'ordre. La beauté d'une planche BD commence toujours par la clarté de l'histoire que vous voulez raconter."
           },
           {
             pageNumber: 2,
@@ -52,45 +69,58 @@ Vous n'avez pas besoin de savoir dessiner, ni d'avoir un ordinateur sophistiqué
             type: "step",
             content: `### Où trouver des idées qui touchent vraiment les gens ?
 
-Beaucoup de débutants se bloquent en pensant qu'il faut inventer des histoires de science-fiction compliquées ou des scénarios de films hollywoodiens. C'est une erreur fréquente.
+Beaucoup de débutants restent bloqués dès le premier jour parce qu'ils pensent qu'il faut inventer des scénarios compliqués de science-fiction, de super-héros ou de films hollywoodiens. C'est une erreur très courante qui fatigue vite l'imagination.
 
-Les histoires qui fonctionnent le mieux sur les réseaux sociaux sont celles qui s'inspirent directement de la vie réelle et des émotions humaines : les histoires de famille, les relations de voisinage, les secrets inavoués, les rivalités, les amours difficiles ou les dilemmes du quotidien.
+Sur les réseaux sociaux africains et francophones, les histoires qui déclenchent le plus d'émotions, de débats et de partages sont celles qui s'inspirent directement **de la vie quotidienne et des sentiments humains** : les secrets de famille, les histoires de voisinage, les rivalités silencieuses, les amours contrariées, les trahisons ou les dilemmes d'argent et de dignité.
 
-Quand un lecteur découvre votre première planche et se dit intérieurement : *« Mais attends, ça me rappelle quelque chose que j'ai déjà vécu »* ou *« Je connais quelqu'un dans cette situation »*, vous avez gagné son attention.
+Lorsqu'un lecteur tombe sur votre planche et se dit intérieurement : *« Attends, ça me rappelle exactement une situation que j'ai vécue »* ou *« Je connais quelqu'un dans ce cas ! »*, vous venez de gagner son attention — et très souvent son abonnement.
 
-#### Comment amorcer votre intrigue ?
-Une bonne histoire repose toujours sur trois ingrédients simples au départ :
+---
 
-* **Un personnage central attachant** auquel le public peut s'identifier facilement.
-* **Un désir ou un problème immédiat** : le personnage cherche à résoudre une situation, cache un secret ou attend une nouvelle importante.
-* **Un obstacle ou un imprévu** : quelque chose vient troubler sa tranquillité (une visite inattendue, un coup de fil suspect, une révélation).
+#### Les 3 ingrédients simples pour amorcer votre intrigue
 
-Dès que cet imprévu apparaît, l'histoire est lancée. Vous n'avez pas besoin de tout dévoiler dès le départ : il suffit de poser la première graine de curiosité.`,
-            tip: "Notez toujours les anecdotes et situations insolites de la vie de tous les jours dans le bloc-notes de votre téléphone. Ce sont les meilleures matières premières pour vos scénarios."
+Vous n'avez pas besoin d'écrire un roman entier avant de commencer. Pour lancer un feuilleton solide, il suffit de réunir **trois éléments de départ** :
+
+* **1. Un personnage central attachant** : quelqu'un de crédible auquel le public peut s'identifier facilement *(un étudiant sérieux, une jeune commerçante, une mère courageuse, un voisin discret…)*.
+* **2. Un désir ou un secret immédiat** : votre personnage poursuit un objectif précis, cache une vérité importante ou attend une nouvelle qui peut changer sa vie.
+* **3. Un obstacle ou un imprévu soudain** : un événement vient casser brusquement son calme *(une visite inattendue tard le soir, un appel suspect, une lettre mystérieuse ou une rencontre imprévue)*.
+
+Dès que cet imprévu survient, votre histoire est lancée. Ne cherchez surtout pas à tout expliquer dès la première image : votre objectif au démarrage est simplement de **planter la première graine de curiosité**.
+
+Voici la formule visuelle résumant cet équilibre ainsi que les thèmes qui fonctionnent le mieux :
+
+[[DIAGRAM:story-formula]]`,
+            actionSummary: "Ouvrez le bloc-notes de votre téléphone et notez en **3 lignes simples** : l'identité de votre héros, sa situation normale, et l'imprévu qui vient tout bousculer.",
+            tip: "Gardez toujours l'habitude de noter les petites anecdotes et situations insolites entendues au quotidien dans votre téléphone : ce sont les meilleures matières premières pour vos futurs feuilletons."
           },
           {
             pageNumber: 3,
             title: "1.2 Les 3 piliers indispensables d'un épisode réussi",
             heroImage: "/images/formation/lessons/bd_etape1_vue_ensemble.jpg",
             type: "step",
-            content: `### Comment concevoir une planche qui frappe l'œil ?
+            content: `### Comment concevoir une planche qui frappe immédiatement l'œil ?
 
-Lorsque vous créez un épisode, votre image ne doit pas être une simple illustration décorative. Elle doit porter l'intensité dramatique de la scène.
+Lorsque vous publiez un épisode sur Facebook ou TikTok, votre image ne doit pas être une simple illustration décorative. Elle doit porter **toute la tension dramatique de la scène**, au point que le lecteur ressente l'ambiance avant même d'avoir lu la première bulle de dialogue.
 
-Pour qu'un épisode soit réussi et retienne instantanément le regard, je m'assure toujours de réunir trois piliers fondamentaux :
+Pour réussir cet impact visuel à chaque épisode, assurez-vous toujours de réunir **trois piliers fondamentaux** dans votre scène :
 
 #### 1. Le Décor et l'Ambiance Visuelle
-L'arrière-plan pose immédiatement l'atmosphère. Que votre scène se passe dans une cour de maison le soir, dans un salon fermé ou sous un lampadaire dans une ruelle sombre, l'éclairage et les ombres doivent donner le ton. La lumière raconte la solitude, la tension ou l'intimité avant même qu'un mot ne soit prononcé.
+L'arrière-plan installe instantanément le climat émotionnel. Que votre scène se déroule dans une cour commune le soir, dans un salon éclairé par une lampe chaude ou devant une porte sous la pluie, les ombres et la lumière racontent déjà la solitude, le secret ou l'inquiétude avant qu'un seul mot ne soit prononcé.
 
 #### 2. L'Émotion et la Vérité des Regards
-C'est le point le plus important : les visages de vos personnages doivent exprimer une émotion sincère et naturelle. Un regard surpris, une hésitation, un sourire timide ou un froncement de sourcils discret. L'intelligence artificielle a tendance à figer les personnages comme des mannequins si on ne lui demande pas explicitement des expressions humaines et nuancées.
+C'est le point le plus important. Si vous ne donnez pas d'indications précises, l'intelligence artificielle produit souvent des personnages rigides, figés comme des mannequins sans vie. Demandez toujours des expressions humaines nuancées et sincères : un regard surpris, des larmes retenues, une main crispée, un sourire gêné ou un froncement de sourcils.
 
 #### 3. La Question en Suspens
-Chaque épisode doit apporter un petit détail tout en laissant une porte ouverte. Ne donnez jamais la solution complète dans la même image. Votre scène doit s'arrêter pile au moment où le lecteur a envie de savoir ce qui va se passer la seconde suivante.`,
+Chaque planche doit apporter un nouvel élément concret tout en laissant une interrogation ouverte. Ne donnez jamais toute la réponse dans la même image : un objet mystérieux *(une enveloppe fermée, un téléphone qui sonne, une porte entrouverte)* ou une réaction choquée suffit à pousser le lecteur à réclamer la suite.
+
+Observez sur cette illustration réelle comment les **3 piliers** se combinent sur une seule image (touchez la photo pour l'agrandir) :
+
+[[DIAGRAM:three-pillars]]`,
+            actionSummary: "Avant de créer votre première scène, vérifiez mentalement ces 3 questions : *« Quel est le décor et la lumière ? Quelle émotion voit-on sur les visages ? Quel mystère reste ouvert ? »*",
             checklist: [
-              "Le décor situe clairement l'ambiance et le moment de la journée",
-              "Les expressions des personnages traduisent une émotion compréhensible sans le texte",
-              "La scène se termine sur un instant d'attente qui donne envie de voir la suite"
+              "Le décor situe clairement le lieu, l'ambiance et le moment de la journée",
+              "Les expressions des personnages se comprennent même sans lire les bulles",
+              "La scène laisse un point d'interrogation qui donne envie de découvrir la suite"
             ]
           },
           {
@@ -98,41 +128,56 @@ Chaque épisode doit apporter un petit détail tout en laissant une porte ouvert
             title: "1.3 La méthode du ralenti narratif pour tenir sur la durée",
             heroImage: "/images/formation/lessons/bd_etape1_vue_ensemble.jpg",
             type: "strategy",
-            content: `### Le secret pour créer des feuilletons de 50 ou 100 épisodes
+            content: `### Le secret pour bâtir des feuilletons de 50 à 100 épisodes
 
-L'erreur numéro un de ceux qui se lancent, c'est de vouloir tout raconter trop vite. Au bout de trois publications, le secret est révélé, le personnage a trouvé sa réponse, et l'histoire est finie. Résultat : l'audience se disperse.
+L'erreur numéro un des créateurs qui débutent consiste à **vouloir tout raconter beaucoup trop vite**. Au bout de deux ou trois publications, le secret est déjà dévoilé, le conflit est réglé et l'histoire s'arrête net. Conséquence : le public n'a plus aucune raison de revenir le lendemain et votre audience se disperse.
 
-Pour construire une communauté qui vous suit fidèlement semaine après semaine, il faut apprendre **l'art du ralenti narratif**.
+Pour construire une véritable communauté fidèle semaine après semaine, les créateurs expérimentés appliquent **la méthode du ralenti narratif**.
+
+---
 
 #### Qu'est-ce que le ralenti narratif ?
-Le ralenti narratif consiste à étirer un moment clé dans le temps en le décomposant en plusieurs étapes émotionnelles. Une discussion qui ne dure que cinq minutes dans la vraie vie peut facilement devenir la matière de trois ou quatre épisodes captivants :
 
-* **Premier épisode** : L'arrivée inattendue d'une personne à la porte. L'échange de regards surpris et le trouble de la rencontre.
-* **Deuxième épisode** : Les premières paroles hésitantes et la révélation d'un premier indice mystérieux.
-* **Troisième épisode** : Une réaction inattendue ou un bruit soudain qui interrompt la discussion avant la conclusion.
+Le ralenti narratif consiste à **étirer un moment fort dans le temps** en le découpant en plusieurs étapes émotionnelles distinctes. Une conversation qui ne durerait que cinq minutes dans la vraie vie peut ainsi devenir la matière de trois ou quatre épisodes captivants :
 
-En procédant ainsi, vous donnez à chaque épisode le temps de respirer et de créer une vraie tension. Votre communauté a le temps de spéculer, de débattre et d'imaginer la suite.`,
-            tip: "Pensez comme un réalisateur de série télévisée : ce qui passionne le spectateur, ce n'est pas seulement la fin, c'est le suspense de l'attente."
+* **Épisode 1 — L'Arrivée inattendue** : quelqu'un frappe tard le soir sous la pluie, tendu, avec un objet intrigant à la main. On installe le trouble et l'échange de regards, sans encore rien expliquer.
+* **Épisode 2 — La Remise de l'indice** : la tension monte d'un cran ; la personne hésite, prononce quelques mots lourds de sens et remet enfin la lettre ou révèle un premier indice partiel.
+* **Épisode 3 — Le Choc et la Coupure** : le personnage principal découvre le contenu et reste figé de stupeur… et c'est précisément à cet instant que vous **coupez l'épisode** ! Le lecteur devra attendre l'épisode 4 pour découvrir ce qui était écrit.
+
+En avançant à ce rythme maîtrisé, vous laissez à chaque scène le temps de respirer et vous donnez à vos abonnés l'occasion de spéculer et de débattre entre eux en commentaires.
+
+Voici un exemple concret montrant comment une seule arrivée nocturne se découpe naturellement en **3 épisodes complets** :
+
+[[DIAGRAM:slow-motion-timeline]]`,
+            actionSummary: "Reprenez l'imprévu imaginé à la page 2 et découpez-le en **3 petits moments séparés** (Arrivée → Indice → Choc) au lieu de tout raconter sur une seule image.",
+            tip: "Pensez comme un réalisateur de série télévisée : ce qui rend le spectateur fidèle, ce n'est pas d'avoir la réponse immédiatement, c'est le suspense de l'attente."
           },
           {
             pageNumber: 5,
             title: "1.4 L'art du cliffhanger et le secret de l'engagement",
             heroImage: "/images/formation/lessons/bd_etape1_vue_ensemble.jpg",
             type: "strategy",
-            content: `### Transformer vos lecteurs en commentateurs passionnés
+            content: `### Transformer vos lecteurs silencieux en commentateurs passionnés
 
-Sur les réseaux sociaux comme Facebook et TikTok, les algorithmes favorisent énormément les publications qui génèrent des conversations. Plus les gens écrivent sous votre publication, plus votre contenu est présenté à de nouveaux abonnés gratuitement.
+Sur Facebook, TikTok et Instagram, les algorithmes analysent une donnée capitale : **les conversations sous votre publication**. Plus les gens écrivent, débattent et répondent sous votre épisode, plus la plateforme considère votre contenu comme passionnant et le montre gratuitement à des milliers de nouveaux lecteurs.
 
-Le texte qui accompagne votre image ne doit donc pas être une simple description plate. Il doit se terminer par un **cliffhanger**, c'est-à-dire une phrase qui pousse les lecteurs à réagir immédiatement.
+La légende qui accompagne votre planche BD ne doit donc jamais être une simple phrase plate du type *« Épisode 3, bonne lecture »*. Elle doit impérativement se terminer par un **cliffhanger** — une question courte et directe qui donne envie à chacun de donner son avis.
 
-#### Les 3 types de questions qui déclenchent les commentaires :
+---
 
-* **Le Dilemme Moral** : Posez une question qui divise l'opinion de manière bienveillante. Par exemple : *« Si vous étiez à sa place, auriez-vous ouvert la porte à cette heure-là ? Donnez votre avis sincère. »*
-* **La Théorie ou l'Intuition** : Invitez votre audience à faire des suppositions sur la suite des événements : *« D'après vous, pourquoi cette personne hésite-t-elle à parler ? Les meilleures théories en commentaire ! »*
-* **Le Rendez-vous Programmé** : Fixez une heure de rendez-vous pour la suite pour créer l'habitude chez vos abonnés : *« La suite arrive demain à 20h pile. Activez vos notifications pour ne rien manquer ! »*
+#### Les 3 grandes familles de questions qui déclenchent les commentaires
 
-En créant cette complicité avec vos lecteurs, vous ne faites pas que publier des images : vous animez un véritable rendez-vous quotidien avec votre communauté.`,
-            tip: "Pendant les 15 premières minutes qui suivent votre publication, prenez le temps de répondre aux premiers commentaires. Cela envoie un signal puissant à l'algorithme qui comprend que votre contenu suscite un vif intérêt."
+* **1. Le Dilemme Moral** : vous mettez vos lecteurs à la place du héros face à un choix délicat. Comme tout le monde n'a pas le même avis, un débat bienveillant se crée naturellement dans les commentaires.
+* **2. La Théorie ou l'Intuition** : vous invitez votre communauté à jouer au détective et à deviner le secret caché derrière un indice ou un comportement suspect.
+* **3. Le Rendez-vous Programmé** : vous annoncez l'heure précise de la suite pour créer une habitude quotidienne chez vos abonnés et les inciter à commenter ou activer les notifications.
+
+Enfin, retenez **la règle des 15 premières minutes** : juste après avoir publié votre épisode, prenez un quart d'heure pour répondre chaleureusement aux premiers commentaires. Chaque réponse relance la discussion et amplifie la diffusion de votre post.
+
+Voici **3 modèles de légendes prêtes à l'emploi** que vous pouvez copier et adapter directement sous vos publications :
+
+[[DIAGRAM:cliffhanger-types]]`,
+            actionSummary: "Choisissez l'un des 3 modèles de légendes ci-dessus (bouton **Copier**) et préparez la question exacte que vous poserez sous votre tout premier épisode.",
+            tip: "Pendant les 15 premières minutes suivant votre publication, répondez personnellement aux premiers commentaires : c'est le signal le plus fort que vous puissiez envoyer à l'algorithme."
           }
         ]
       },
@@ -149,45 +194,63 @@ En créant cette complicité avec vos lecteurs, vous ne faites pas que publier d
             type: "step",
             content: `### Ne confondez jamais l'outil qui rédige et l'outil qui peint
 
-Beaucoup de débutants commettent l'erreur de tout demander au même endroit, ou de penser qu'une seule IA peut tout faire par magie. 
+Beaucoup de débutants commettent la même erreur : ils essaient de tout faire dans une seule application, en écrivant simplement deux phrases rapides pour demander une image. Résultat : les visages changent à chaque scène, les décors paraissent artificiels et les personnages manquent totalement d'âme.
 
-Dans la méthode officielle de Mr Ben, nous utilisons un **duo d'outils complémentaires** et chacun a un rôle strictly défini :
+Dans la méthode officielle de Mr Ben, nous travaillons toujours avec **un duo de deux outils gratuits complémentaires**, où chacun a un rôle **strictement défini** :
 
-* **ChatGPT (L'Architecte du Prompt)** : C'est l'IA avec laquelle vous dialoguez. Elle sert **exclusivement** à comprendre votre histoire, traduire vos intentions en langage cinématographique et rédiger des Master Prompts longs, structurés et ultra-détaillés en anglais.
-* **Gemini (Le Peintre & Générateur Officiel)** : C'est l'outil dans lequel vous collez le prompt obtenu. **C'est toujours Gemini que nous utilisons pour générer les images réelles**. Pourquoi Gemini ? Parce qu'il excelle de façon spectaculaire dans le rendu des peaux africaines, le contraste des lumières de nuit et la douceur des peintures numériques stylisées sans défauts anatomiques.
+* **ChatGPT (L'Architecte du Prompt)** : c'est votre assistant réalisateur. Vous lui parlez simplement **en français**, avec vos propres mots. Son rôle exclusif consiste à comprendre votre scène et à rédiger un **Master Prompt long, précis et cinématographique en anglais**, prêt à être copié.
+* **Google Gemini (Le Peintre Officiel)** : c'est l'outil dans lequel vous collez le Master Prompt préparé par ChatGPT pour générer vos images finales. Pourquoi Gemini ? Parce qu'il produit un rendu exceptionnel des **peaux africaines**, des **lumières chaudes de nuit** et des **expressions faciales naturelles** dans un style peinture numérique très doux.
 
-#### Pourquoi les prompts courts de deux lignes échouent-ils ?
+---
 
-L'erreur la plus courante consiste à taper des phrases courtes comme : *« Un bel homme et une femme qui parlent la nuit dans une maison »*.
+#### Pourquoi un prompt court de deux lignes échoue-t-il toujours ?
 
-Lorsque vous donnez une consigne aussi courte :
-* L'IA comble le vide par défaut avec des visages génériques sans émotion.
-* Le décor est flou, sans âme et sans contexte local.
-* La lumière est plate et sans ambiance dramatique.
+Si vous écrivez seulement *« Un bel homme et une femme qui parlent la nuit dans une maison »*, vous laissez l'intelligence artificielle deviner 90 % de la scène. Elle comble alors le vide avec des visages figés, une lumière plate sans contraste et un décor sans personnalité.
 
-#### L'exigence d'un Master Prompt long et cinématographique
+À l'inverse, un **Master Prompt long et structuré en plusieurs paragraphes** décrit précisément le style artistique, la distance de caméra, la posture, les tenues, l'expression des regards et l'éclairage. C'est cette richesse de détails qui donne à vos planches l'allure d'une série Netflix africaine.
 
-Pour créer des images magnifiques qui déclenchent un véritable choc visuel chez votre audience, **votre prompt doit être long, dense et structuré en plusieurs paragraphes**.
+Observez ci-dessous le fonctionnement du duo et la différence flagrante entre un prompt court et un Master Prompt complet :
 
-Il doit préciser le style artistique, la focale de la caméra, la position exacte des personnages, leurs tenues, les nuances de lumière et l'atmosphère intime. C'est cette richesse de description qui pousse Gemini à produire des visuels dignes d'une grande production Netflix africaine.`,
-            tip: "Retenez cette règle d'or : vous préparez et peaufinez toujours votre prompt dans ChatGPT, puis vous le copiez et le collez dans Gemini pour faire naître l'image."
+[[DIAGRAM:ai-duo-flow]]
+
+[[APPS:chatgpt,gemini|Accès direct aux 2 outils gratuits du duo]]`,
+            actionSummary: "Retenez bien ce principe avant de passer à la page suivante : **vous rédigez toujours le prompt en français dans ChatGPT, puis vous copiez le Master Prompt anglais dans Google Gemini pour créer l'image.**",
+            tip: "Vous n'avez absolument pas besoin de parler anglais : ChatGPT traduit et enrichit automatiquement tout ce que vous lui décrivez en français."
           },
           {
             pageNumber: 7,
             title: "2.2 Apprêter le Fil de Discussion & Verrouiller l'ADN des Personnages",
             heroImage: "/images/formation/lessons/bd_etape2_master_prompt.jpg",
             type: "step",
-            content: `### Comment cadrer l'IA pour qu'elle produise des merveilles sans s'égarer
+            content: `### Pourquoi devez-vous apprêter ChatGPT dès le tout premier message ?
 
-Avant d'écrire le moindre épisode, il existe une règle indispensable : **on doit impérativement apprêter le fil de discussion dans ChatGPT dès le tout premier message**.
+Avant de demander la moindre scène de votre feuilleton, il existe une étape incontournable : **conditionner votre fil de discussion dans ChatGPT dès le premier message**.
 
-Si vous arrivez dans ChatGPT et que vous lui lancez votre première scène directement, il va s'embrouiller : il va inventer des pavés de texte, tenter de générer une image tout seul dans le chat, ou vous sortir un petit résumé plat.
+Si vous arrivez dans un nouveau chat et que vous décrivez directement votre scène 1, ChatGPT risque de s'éparpiller : il peut inventer de longs dialogues inutiles, essayer de dessiner une image directement dans la conversation ou vous proposer un petit texte trop court qui donnera un résultat médiocre dans Gemini.
 
-#### 1. Le message de cadrage initial avec notre Exemplaire Officiel
+En envoyant d'abord notre **message de cadrage complet** — qui inclut directement notre **Exemplaire Officiel de Référence** — vous imposez à ChatGPT des règles strictes : le style exact, la structure longue en paragraphes, le niveau de qualité visuelle et l'interdiction de générer des images lui-même.
 
-Vous ouvrez un fil de discussion vierge dans ChatGPT et vous envoyez ce message complet. Remarquez que nous y collons directement notre **Exemplaire Officiel de Référence** pour lui imposer le standard obligatoire :
+---
 
-\`\`\`text
+#### Le secret pour garder exactement les mêmes visages sur toute la série
+
+L'autre rôle majeur de cet exemplaire initial est de verrouiller **l'ADN Visuel Fixe** de vos héros. Au lieu de redécrire vos personnages à l'aveugle dans chaque épisode, vous définissez une bonne fois pour toutes leurs repères physiques reconnaissables *(âge, traits du visage, couleur des yeux, coiffure signature, tenue et accessoires)*.
+
+Dans notre exemple officiel :
+* **Ariel** : 21 ans, traits fins, yeux légèrement verts, peau lumineuse, courte coupe noire soignée et short blanc propre.
+* **La voisine** : teint bronzé, petit piercing au nez, très longues tresses bleues caractéristiques, débardeur blanc, mini-jupe noire et chaînes de cheville.
+
+Tant que vous continuez vos demandes dans **cette même conversation ChatGPT**, l'IA reprend automatiquement ces repères précis à chaque nouvelle scène. Pour vos propres séries, il vous suffira simplement de remplacer la fiche d'Ariel et de la voisine par les traits fixes de vos propres personnages !
+
+[[DIAGRAM:dna-lock]]
+
+---
+
+#### Le message de cadrage complet à envoyer 1 seule fois dans un NOUVEAU fil ChatGPT
+
+Cliquez sur **« Copier le prompt »** sur la carte ci-dessous (même si l'aperçu est replié, tout le texte est copié automatiquement), puis collez-le dans une nouvelle discussion ChatGPT :
+
+\`\`\`chatgpt_cadrage
 Bonjour. Nous allons concevoir ensemble un feuilleton visuel africain par épisodes.
 Ton rôle unique dans cette discussion est d'être mon assistant réalisateur et expert en prompts cinématographiques.
 
@@ -228,18 +291,13 @@ As-tu bien compris ta mission et le niveau d'exigence ?
 
 ChatGPT vous répond alors : *« Parfaitement compris ! Je suis votre directeur artistique. Je respecterai scrupuleusement la structure longue, le style de peinture numérique africaine douce et le niveau d'excellence de votre exemplaire. Décrivez-moi votre première scène. »*
 
-#### 2. Le secret pour garder les mêmes visages sur toute la série
-
-En injectant cet exemplaire dès le départ, vous verrouillez **l'ADN Visuel Fixe** de vos héros :
-* **Ariel** : 21 ans, traits raffinés, yeux légèrement verts, peau lumineuse et courte coupe noire soignée.
-* **La voisine** : teint bronzé, piercing délicat au nez, très longues tresses bleues caractéristiques, débardeur blanc et mini-jupe noire.
-
-Dans chaque scène suivante, ChatGPT reprend automatiquement ces balises physiques précises. C'est ce qui garantit que vos personnages gardent strictement le même visage tout au long du feuilleton !`,
+Dès que vous recevez cette validation, votre fil de création est officiellement prêt !`,
+            actionSummary: "Copiez le **Message de cadrage** ci-dessus, cliquez sur **« Ouvrir ChatGPT »**, ouvrez une **nouvelle conversation** et envoyez-le pour préparer votre studio de création.",
             checklist: [
-              "Le fil de discussion a été cadré dès le départ avec le rôle fixe de ChatGPT",
-              "L'exemplaire officiel de référence a été injecté dans le tout premier message",
-              "L'ADN visuel fixe des personnages (yeux, traits, coiffure signature) est verrouillé",
-              "La règle est posée : ChatGPT rédige le prompt long, et Gemini génère l'image finale"
+              "Le fil de discussion dans ChatGPT est dédié uniquement à votre feuilleton",
+              "L'exemplaire officiel de référence a bien été inclus dès le premier message",
+              "L'ADN visuel fixe de vos personnages (traits, coiffure signature, tenues) est posé",
+              "ChatGPT a confirmé son rôle avant de passer à la scène 1"
             ]
           },
           {
@@ -247,33 +305,37 @@ Dans chaque scène suivante, ChatGPT reprend automatiquement ces balises physiqu
             title: "2.3 Cas Pratique : Les 3 Scènes Enchaînées avec l'Exemplaire Officiel",
             heroImage: "/images/formation/lessons/bd_etape2_master_prompt.jpg",
             type: "step",
-            content: `### Du dialogue dans ChatGPT à la génération dans Gemini
+            content: `### Du dialogue en français dans ChatGPT à l'image finale dans Google Gemini
 
-Mettons en pratique cette méthode complète en créant **les 3 premières scènes d'un feuilleton**, dans un seul et même fil de discussion, avec nos deux personnages vedettes : **Ariel** et sa belle voisine dans une concession à Abomey-Calavi (Bénin).
+Passons maintenant à la pratique concrète. Nous allons créer **les 3 premières scènes enchaînées d'un feuilleton**, toujours dans le **même fil de discussion ChatGPT**, avec nos deux personnages **Ariel** et sa belle voisine aux tresses bleues dans une concession à Abomey-Calavi (Bénin).
+
+L'objectif de cette démonstration est de vous montrer exactement quoi écrire à chaque étape, ce que ChatGPT vous renvoie, et le résultat visuel obtenu lorsque vous collez le prompt dans Google Gemini.
 
 ---
 
 ### Scène 1 : La Rencontre Nocturne à la Porte Entrouverte
 
-#### 1. Ce que vous envoyez à ChatGPT dans la discussion :
+#### 1. Ce que vous écrivez simplement à ChatGPT (en français) :
 
-\`\`\`text
+Dans votre fil ChatGPT fraîchement cadré, décrivez calmement le lieu, les personnages et l'ambiance de la première scène :
+
+\`\`\`bd_consigne
 Scène 1 : C'est une belle nuit calme dans une cour commune modeste à Abomey-Calavi au Bénin. Ariel (21 ans), très séduisant, en short blanc simple, est à l'intérieur de sa chambre studio. Sa voisine, une magnifique femme africaine avec de longues tresses bleues, un débardeur blanc et une mini-jupe noire ajustée, est venue lui parler tard dans la nuit. La porte en bois est entrouverte, créant une séparation intime. Lumière chaude de la chambre, ciel nocturne bleu. Rédige le Master Prompt complet en suivant notre exemplaire officiel.
 \`\`\`
 
-#### 2. L'échange en situation réelle dans ChatGPT :
+#### 2. Ce qui s'affiche concrètement sur votre écran dans ChatGPT :
 
-Voici exactement ce qui apparaît sur votre écran : votre description envoyée en haut, et la réponse de ChatGPT avec le bloc de prompt et son bouton de copie :
+Regardez cette capture réelle (touchez l'image pour l'agrandir) : votre consigne apparaît en haut, et ChatGPT répond directement avec le Master Prompt dans un bloc doté d'un bouton de copie rapide en haut à droite :
 
-![Capture réelle de l'échange dans ChatGPT — La consigne envoyée et le Master Prompt généré avec le bouton 'Copy code' encadré](/images/formation/chatgpt-ariel-scene-exchange.jpg)
+![Capture réelle de l'échange dans ChatGPT — La consigne envoyée et le Master Prompt généré avec le bouton Copier encadré](/images/formation/chatgpt-ariel-scene-exchange.jpg)
 
-* 🟢 **Votre message** : Vous décrivez la scène simplement avec vos mots.
-* 🟢 **La réponse de ChatGPT** : Il enrichit la scène et formule le Master Prompt cinématique officiel en anglais.
-* 🟢 **Le bouton de copie (Icône double carré)** : Encadré en rouge en haut à droite du bloc de code, il vous permet de copier l'intégralité du texte en un seul clic !
+* 🟢 **Votre message en haut** : une simple description naturelle en français.
+* 🟢 **La réponse de ChatGPT** : le Master Prompt cinématographique complet en anglais.
+* 🟢 **Le bouton Copier (encadré en rouge)** : un seul clic suffit pour récupérer tout le texte sans rien sélectionner à la main.
 
-#### 3. Le Master Prompt Officiel 1 généré (À copier) :
+#### 3. Le Master Prompt Officiel n°1 généré (à coller dans Google Gemini) :
 
-\`\`\`text
+\`\`\`bd_master_prompt
 Ultra realistic African digital painting style, extremely soft stylized rendering, beautiful cinematic Netflix-style African drama, 1:1 square composition, exceptionally beautiful characters, elegant intimate nighttime atmosphere.
 
 A beautiful quiet night inside a modest shared rental compound in Abomey-Calavi, Benin. Ariel is standing just inside his small studio room while his beautiful adult female neighbor has come to speak with him late at night. The wooden door is slightly ajar, only partially open, creating a soft and intimate visual separation between the warmly lit interior and the quiet outdoor walkway.
@@ -297,27 +359,27 @@ No nudity, no explicit sexual activity, no exaggerated poses, no distorted anato
 Ultra-detailed African digital painting, extremely soft stylized rendering, extraordinarily handsome Ariel in clean white shorts standing inside his slightly open doorway, exceptionally beautiful adult neighbor in a sexy fitted black mini-skirt and fitted white sleeveless tank top, very long blue braids, warm bronzed complexion, elegant ankle chains, beautiful nighttime rental compound, soft warm doorway light, delicate cinematic shadows, exceptionally beautiful characters, premium Netflix-style African drama aesthetic, pristine 8K quality.
 \`\`\`
 
-#### 4. Vous collez ce prompt dans Gemini : voici le résultat obtenu !
+#### 4. Le résultat généré dans Google Gemini (Scène 1) :
 
-On ouvre **Gemini**, on colle le Master Prompt copié, et Gemini génère instantanément cette première planche :
+En collant ce prompt dans **Google Gemini**, voici la première planche qui apparaît immédiatement :
 
-![Scène 1 : Ariel et sa voisine aux tresses bleues à la porte entrouverte à Calavi](/images/formation/ariel-voisine-scene-1.jpg)
+![Scène 1 : Ariel et sa voisine aux tresses bleues à la porte entrouverte à Abomey-Calavi](/images/formation/ariel-voisine-scene-1.jpg)
 
 ---
 
-### Scène 2 : La Suite dans la Même Discussion (L'Intimité du Studio)
+### Scène 2 : La Suite dans la Même Discussion (À l'intérieur du Studio)
 
-Vous ne créez **pas** de nouvelle discussion. Vous restez dans le même fil ChatGPT et vous demandez la suite :
+Pour garder exactement les mêmes personnages et le même style artistique, **ne créez pas de nouveau fil de discussion**. Restez dans le même chat ChatGPT et décrivez la suite immédiate de l'action :
 
-#### Ce que vous écrivez à ChatGPT :
+#### Ce que vous envoyez à ChatGPT :
 
-\`\`\`text
+\`\`\`bd_consigne
 Superbe ! On passe à la suite immédiate : Ariel a invité sa voisine à entrer pour continuer la discussion. Ariel est assis sur le bord de son lit en bois, vêtu de ses shorts blancs, écoutant avec attention et un sourire sincère. Sa voisine aux longues tresses bleues, en débardeur blanc et mini-jupe noire, est assise en face de lui sur une chaise en bois, parlant avec vivacité et émotion. Même style de peinture numérique africaine douce, même éclairage intime chaleureux. Génère le Master Prompt de cette suite en gardant exactement les mêmes personnages.
 \`\`\`
 
-#### Le Master Prompt 2 généré (À copier) :
+#### Le Master Prompt n°2 généré (à coller dans Google Gemini) :
 
-\`\`\`text
+\`\`\`bd_master_prompt
 Ultra realistic African digital painting style, extremely soft stylized rendering, beautiful cinematic Netflix-style African drama, 1:1 square composition, exceptionally beautiful characters, elegant intimate nighttime atmosphere.
 
 Inside Ariel's modest studio room in Abomey-Calavi, softly illuminated by warm ambient lighting. Ariel, 21 years old, extraordinarily handsome, refined youthful facial features, charming slightly green eyes, smooth luminous skin, short perfectly groomed black hair, wearing clean white shorts, is sitting on the edge of his wooden bed listening attentively with a warm sincere expression.
@@ -327,27 +389,25 @@ Next to him on a wooden chair sits his stunning neighbor, adult African woman wi
 Natural intimate interaction, soft cinematic shadows, romantic African drama aesthetic, highly detailed skin and hair textures, painterly digital art masterpiece, pristine 8K quality, 1:1 square format.
 \`\`\`
 
-#### Le Rendu produit par Gemini pour la Scène 2 :
+#### Le rendu obtenu sur Google Gemini (Scène 2) :
 
-On colle ce deuxième prompt dans Gemini, et l'image sort avec les mêmes visages et la même ambiance :
-
-![Scène 2 : Ariel et sa voisine discutant à l'intérieur de la chambre](/images/formation/ariel-voisine-scene-2.jpg)
+![Scène 2 : Ariel et sa voisine discutant à l'intérieur du studio — mêmes visages et mêmes tenues](/images/formation/ariel-voisine-scene-2.jpg)
 
 ---
 
 ### Scène 3 : La Révélation et le Choc (Le Cliffhanger)
 
-Toujours dans le même fil, vous commandez la troisième action pour clore l'épisode sur un suspense insoutenable :
+Toujours dans la même discussion ChatGPT, vous commandez enfin le moment fort qui va clore l'épisode sur un suspense intense :
 
-#### Ce que vous écrivez à ChatGPT :
+#### Ce que vous envoyez à ChatGPT :
 
-\`\`\`text
+\`\`\`bd_consigne
 Suite de la scène pour clore l'épisode sur un suspense insoutenable : la voisine s'est approchée tout près d'Ariel, lui a pris la main avec une grande vulnérabilité et lui murmure une révélation bouleversante à l'oreille. Ariel est figé par le choc et la stupéfaction, les yeux écarquillés. Cadrage rapproché intime sur leurs deux visages. Génère le Master Prompt cinématique de ce moment intense.
 \`\`\`
 
-#### Le Master Prompt 3 généré (À copier) :
+#### Le Master Prompt n°3 généré (à coller dans Google Gemini) :
 
-\`\`\`text
+\`\`\`bd_master_prompt
 Ultra realistic African digital painting style, extremely soft stylized rendering, beautiful cinematic Netflix-style African drama, 1:1 square composition, exceptionally beautiful characters, elegant intimate nighttime atmosphere.
 
 Close cinematic two-shot inside the warm studio room. Ariel, 21 years old, extraordinarily handsome, refined facial features, smooth skin, short black hair, is looking at his neighbor with an intense, surprised and emotionally touched expression, eyes wide.
@@ -357,22 +417,21 @@ His beautiful adult female neighbor with warm bronzed skin, delicate nose pierci
 Warm golden ambient lamp lighting, deep soft cinematic shadows, emotional cliffhanger intensity, African Netflix drama masterpiece, flawless skin and facial proportions, pristine 8K quality, 1:1 square format.
 \`\`\`
 
-#### Le Rendu produit par Gemini pour la Scène 3 :
-
-On colle ce troisième prompt dans Gemini, et l'on obtient ce moment dramatique captivant :
+#### Le rendu obtenu sur Google Gemini (Scène 3) :
 
 ![Scène 3 : La révélation murmurée et le choc dans le regard d'Ariel](/images/formation/ariel-voisine-scene-3.jpg)
 
 ---
 
-### Pourquoi cette méthode fait toute la différence :
+### Pourquoi cette méthode fonctionne-t-elle à tous les coups ?
 
-* **ChatGPT fait tout le travail de conception complexe** : vous n'avez pas besoin d'inventer des termes techniques en anglais, vous lui donnez votre idée en français et il vous sort un Master Prompt digne d'Hollywood.
-* **Gemini produit un rendu visuel d'une beauté pure** : pas de défauts, des teints magnifiques, une lumière cinématographique et un respect total du style peinture numérique.
-* **La cohérence est absolue** : Ariel garde sa tête, ses yeux et sa coiffure, et la voisine conserve ses superbes tresses bleues tout au long de l'intrigue.
+* **ChatGPT s'occupe de toute la complexité technique** : vous écrivez en français simple, il vous restitue un prompt cinématique en anglais irréprochable.
+* **Google Gemini délivre un rendu propre et chaleureux** : teints lumineux, éclairage nocturne réaliste et expressions humaines crédibles.
+* **La continuité visuelle est préservée** : Ariel et sa voisine aux tresses bleues restent immédiatement reconnaissables sur les 3 scènes.
 
-Dans la prochaine étape (**Étape 3 : L'Incrustation des Textes & Bulles de Dialogue**), nous allons voir comment habiller ces scènes de dialogues percutants sans jamais gâcher la beauté du dessin !`,
-            tip: "Cliquez toujours sur le bouton double carré pour copier l'intégralité du prompt d'un seul geste avant de le coller dans Gemini."
+Dans l'étape suivante, nous allons apprendre comment habiller ces images de **bulles de dialogue propres** directement depuis votre smartphone.`,
+            actionSummary: "Testez dès maintenant le **Master Prompt n°1** (carte bleue) : cliquez sur **« Copier le prompt »**, ouvrez **Google Gemini**, collez-le et téléchargez votre première image générée.",
+            tip: "Sur toutes les cartes de prompt de la formation, le bouton « Copier le prompt » copie toujours 100 % du texte complet, même lorsque l'aperçu est replié."
           }
         ]
       },
@@ -387,39 +446,42 @@ Dans la prochaine étape (**Étape 3 : L'Incrustation des Textes & Bulles de Dia
             title: "3.1 L'Art du Dialogue Visuel & Les Outils Disponibles",
             heroImage: "/images/formation/lessons/bd_etape3_bulles_dialogue.jpg",
             type: "step",
-            content: `### Donner de la voix à vos héros sans gâcher la beauté du dessin
+            content: `### Donner de la voix à vos personnages sans gâcher la beauté du dessin
 
-Une belle image retient l'œil deux secondes, mais c'est **le dialogue incrusté directement sur l'image** qui transforme votre publication en une véritable bande dessinée vivante.
+Une belle image générée dans Gemini attire l'œil, mais c'est **le dialogue posé directement sur l'image** qui transforme votre publication en véritable bande dessinée vivante. Lorsque vos abonnés parcourent leur fil d'actualité, la bulle de dialogue capte immédiatement leur lecture et les plonge au cœur de l'intrigue.
 
-Lorsque vos abonnés parcourent leur fil d'actualité, la bulle de dialogue accroche immédiatement le regard et les plonge instantanément au cœur de l'intrigue.
+---
 
-#### La règle d'or pour positionner vos bulles
+#### Les 4 règles d'or pour réussir vos bulles de dialogue
 
-Beaucoup de débutants commettent l'erreur d'étaler des bulles géantes qui cachent les visages ou gâchent l'esthétique du dessin :
+Beaucoup de débutants commettent l'erreur de poser des bulles immenses qui étouffent l'image ou recouvrent les visages. Respectez simplement ces quatre principes :
 
-* **Ce qui est permis** : La bulle peut légèrement toucher le personnage ou empiéter discrètement sur le bord de l'épaule ou du décor si la scène est serrée.
-* **Ce qui est formellement interdit** : Ne masquez **jamais** les visages, les yeux, ni les expressions faciales des personnages. La bulle doit toujours rester compacte et aérée.
-* **Les répliques courtes** : Privilégiez des répliques percutantes de 4 à 8 mots. Vos lecteurs doivent comprendre la situation en un coup d'œil de deux secondes.
+* **1. Ce qui est permis vs strictement interdit** : votre bulle peut légèrement effleurer une épaule ou un coin du décor si la scène est serrée, mais ne masquez **jamais** les visages, les yeux ni les expressions des personnages.
+* **2. Numérotez toujours vos bulles (\`1-\` puis \`2-\`)** : lorsqu'un personnage parle et qu'un second lui répond sur la même image, placer \`1-\` devant la première réplique et \`2-\` devant la seconde indique instantanément l'ordre de lecture sur smartphone.
+* **3. Privilégiez les répliques courtes** : visez **4 à 8 mots** par bulle. Un lecteur sur mobile doit comprendre toute votre planche en deux secondes sans plisser les yeux.
+* **4. Contraste maximal** : une bulle **blanche à 100 % d'opacité** avec une écriture **noire nette** reste parfaitement lisible sur tous les écrans.
+
+Observez ci-dessous la comparaison entre une bulle mal placée et la bonne méthode, ainsi que 3 exemples réels de planches BD terminées (touchez une image pour l'agrandir) :
+
+[[DIAGRAM:bubble-rules]]
+
+---
 
 #### L'astuce pro : Télécharger des bulles PNG transparentes sur Google
 
-Vous n'êtes pas obligé de vous limiter aux formes fournies par votre application de retouche :
-* Allez sur **Google Images** et tapez simplement : *« bulle de dialogue PNG transparent »* ou *« speech bubble transparent PNG »*.
-* Choisissez le modèle de bulle qui correspond à votre style (ovale, rectangulaire, style manga ou comics) et téléchargez-le gratuitement.
-* Dans votre application, il vous suffit ensuite d'importer cette bulle comme un calque photo pour y écrire votre texte par-dessus !
+Vous n'êtes pas limité aux formes de base intégrées dans votre application. Vous pouvez taper *« bulle de dialogue PNG transparent »* sur Google Images, télécharger gratuitement le style de bulle que vous aimez (ovale, pensée, cri, style manga) et l'importer ensuite comme une simple photo par-dessus votre scène.
 
-#### Les applications recommandées sur le Play Store
+#### Quelles applications gratuites utiliser sur votre téléphone ?
 
-Sur Android (Play Store), vous pouvez trouver d'excellentes applications gratuites en tapant deux termes de recherche clés :
-👉 **« ajouter texte sur photo »**  
-👉 **« bulles de dialogue »**
+Sur le Google Play Store, vous pouvez utiliser **PixelLab** (très complet), ou encore plus simple et rapide au quotidien : **« Ajouter du texte (+T) »**, qui est l'application officielle que nous allons suivre pas à pas à la page suivante.
 
-Parmi les meilleures applications disponibles, on retrouve notamment **PixelLab**, et surtout l'application la plus simple, rapide et directe au quotidien : **« Ajouter du texte »** que nous allons utiliser pour notre cas pratique.`,
+[[APPS:ajouter-texte,pixellab,bulles-png|Applications gratuites et ressources recommandées]]`,
+            actionSummary: "Installez l'application gratuite **« Ajouter du texte (+T) »** grâce à la carte ci-dessus afin de suivre tranquillement le tutoriel illustré de la page suivante.",
             checklist: [
-              "La bulle ne masque ni le visage ni les regards des personnages",
-              "La réplique est courte, percutante et facile à lire en 2 secondes",
-              "La bulle est contrastée avec un fond clair et une écriture nette",
-              "L'image conserve toute son intensité dramatique sans être surchargée"
+              "Aucune bulle ne cache le visage ni le regard des personnages",
+              "L'ordre de lecture est clair grâce aux repères 1- et 2-",
+              "Chaque réplique est courte (4 à 8 mots) et lisible en 2 secondes",
+              "La bulle est blanche avec une écriture noire bien contrastée"
             ]
           },
           {
@@ -427,127 +489,104 @@ Parmi les meilleures applications disponibles, on retrouve notamment **PixelLab*
             title: "3.2 Cas Pratique : Tutoriel Pas-à-Pas avec « Ajouter du texte »",
             heroImage: "/images/formation/lessons/bd_etape3_bulles_dialogue.jpg",
             type: "step",
-            content: `### Tutoriel complet : De l'image brute à la planche BD terminée
+            content: `### De l'image brute Gemini à la planche BD terminée sur votre smartphone
 
-Voici la méthode pas-à-pas en 13 étapes concrètes avec l'application **« Ajouter du texte »** pour habiller notre première scène de feuilleton.
+Nous allons maintenant habiller concrètement une scène du début à la fin avec l'application gratuite **« Ajouter du texte (+T) »**. Pour que vous ne soyez jamais perdu, le parcours se déroule en **3 petits temps simples** :
 
----
+1. **Étapes 1 à 7** : vous importez votre image, vous placez votre bulle blanche et vous centrez proprement votre texte numéroté en noir.
+2. **Étapes 8 à 11** : vous apposez votre signature de page en bas à droite et, si votre scène le demande *(optionnel)*, vous apprenez comment incruster une petite **vignette ronde de flashback** dans le coin bas-gauche.
+3. **Étapes 12 à 13** : vous exportez votre planche finale en format carré haute qualité (**1024 × 1024 — PNG 90 %**), prête à être publiée !
 
-#### Étape 1 : Télécharger et lancer l'application
+> **Astuce de lecture :** Touchez n'importe quelle capture d'écran ci-dessous pour l'agrandir en plein écran sur votre téléphone.
 
-![Étape 1 : Icône de l'application Ajouter du texte sur le Play Store](/images/formation/bulles/bulle-step-1-icone-app.png)
+[[APPS:ajouter-texte|Télécharger ou ouvrir « Ajouter du texte (+T) »]]
 
-Téléchargez l'application **« Ajouter du texte »** (icône bleue avec le symbole +T) sur le Google Play Store.  
-Lancez l'application et appuyez sur l'écran pour importer l'image de votre scène générée dans Gemini.
-
----
-
-#### Étape 2 : Ouvrir le catalogue des formes
-
-![Étape 2 : Clic sur l'icône Forme dans la barre d'outils](/images/formation/bulles/bulle-step-2-menu-forme.png)
-
-Dans la barre d'outils inférieure sous la section *Ajouter Calque*, cliquez sur le bouton **« Forme »** (indiqué par la flèche verte).  
-Ce menu ouvre la bibliothèque complète des formes géométriques et des bulles prêtes à l'emploi.
-
----
-
-#### Étape 3 : Choisir la bulle de dialogue
-
-![Étape 3 : Sélection de la bulle de dialogue ovale dans la galerie](/images/formation/bulles/bulle-step-3-choix-bulle.png)
-
-Dans la grille des formes, appuyez sur la **bulle de dialogue ovale** avec la pointe orientée vers le bas (entourée en vert).  
-La bulle s'insère immédiatement au milieu de votre image pour démarrer la mise en page.
-
----
-
-#### Étape 4 : Régler la couleur et positionner la bulle
-
-![Étape 4 : Réglage de la taille, de la couleur blanche et de l'opacité](/images/formation/bulles/bulle-step-4-ajustement-bulle.png)
-
-Sélectionnez la couleur **blanche** dans la palette inférieure et conservez l'opacité à **100%**.  
-Glissez la bulle au-dessus de votre personnage en orientant la pointe vers sa bouche, sans jamais masquer son visage.
-
----
-
-#### Étape 5 : Saisir la réplique du dialogue
-
-![Étape 5 : Saisie de la réplique au clavier dans le champ de texte](/images/formation/bulles/bulle-step-5-saisie-texte.png)
-
-Cliquez sur **« Ajouter du texte »** (+T) pour ouvrir le clavier et saisir votre réplique : *« 1- S'il te plaît aide moi »*.  
-Appuyez ensuite sur la coche de validation en haut à droite pour appliquer votre texte sur l'image.
-
----
-
-#### Étape 6 : Choisir la police et le style d'écriture
-
-![Étape 6 : Réglage de la typographie et du style dans le menu inférieur](/images/formation/bulles/bulle-step-6-style-police.png)
-
-Dans la barre d'outils inférieure, ouvrez l'onglet **« Police »** pour choisir une typographie élégante et lisible sur smartphone.  
-Appliquez une couleur **noire** bien contrastée pour assurer une lecture instantanée sur le fond blanc.
-
----
-
-#### Étape 7 : Centrer le texte dans la bulle
-
-![Étape 7 : Texte parfaitement centré dans la bulle de dialogue](/images/formation/bulles/bulle-step-7-texte-dans-bulle.png)
-
-Redimensionnez et glissez le texte au centre exact de la bulle en laissant de belles marges blanches tout autour.  
-Votre dialogue principal est désormais parfaitement cadré, percutant et facile à lire en deux secondes.
-
----
-
-#### Étape 8 : Apposer votre signature ou logo de chaîne
-
-![Étape 8 : Ajout du logo ou filigrane Mr Ben TV en bas à droite](/images/formation/bulles/bulle-step-8-signature-mr-ben.png)
-
-Ajoutez un petit calque texte ou encart avec le nom de votre chaîne (ici le badge rose *« Mr Ben TV »*).  
-Placez-le discrètement dans le coin inférieur droit pour protéger votre planche contre les copies sans gêner l'action.
-
----
-
-#### Étape 9 : Créer le support circulaire pour la vignette
-
-![Étape 9 : Insertion d'un calque de forme supplémentaire](/images/formation/bulles/bulle-step-9-deuxieme-forme.png)
-
-Retournez dans le menu **« Forme »** et insérez un cercle blanc que vous placez dans le coin inférieur gauche.  
-Ce cercle blanc servira de contour net et régulier pour accueillir une vignette secondaire de rappel ou de flashback.
-
----
-
-#### Étape 10 : Découper la seconde photo en rond
-
-![Étape 10 : Découpe circulaire de la photo secondaire avec l'outil Recadrer](/images/formation/bulles/bulle-step-10-recadrage-format.png)
-
-Importez votre seconde photo via l'option **« Photo »**, puis cliquez sur l'outil **« Recadrer »** dans la barre inférieure.  
-Sélectionnez l'icône de découpe circulaire **« ○ »** pour arrondir la photo, puis validez avec la coche en haut à droite.
-
----
-
-#### Étape 11 : Ajuster la vignette et lancer l'exportation
-
-![Étape 11 : Vignette ronde superposée et lancement de l'exportation](/images/formation/bulles/bulle-step-11-vignette-ronde.png)
-
-Ajustez la photo ronde sur le support blanc pour créer une vignette parfaite illustrant la situation dramatique des blessés.  
-Une fois la composition terminée, cliquez sur la **flèche noire (➔)** tout en haut à droite pour passer à l'enregistrement.
-
----
-
-#### Étape 12 : Choisir le type de sauvegarde
-
-![Étape 12 : Écran Enregistrer et partager avec choix du format Image](/images/formation/bulles/bulle-step-12-menu-sauvegarde.png)
-
-Sur l'écran de synthèse en format carré **1024 x 1024**, repérez la section **« Enregistrer »**.  
-Cliquez directement sur le bouton **« Image »** pour ouvrir les paramètres de fichier.
-
----
-
-#### Étape 13 : Valider l'enregistrement en haute qualité
-
-![Étape 13 : Modal d'exportation au format PNG qualité 90%](/images/formation/bulles/bulle-step-13-export-final.png)
-
-Dans la fenêtre d'export, cochez le format **PNG** (ou JPEG) et laissez la qualité réglée sur **90%**.  
-Appuyez sur le bouton noir **« ENREGISTRER »** : votre planche finale est sauvegardée dans votre galerie, prête pour la publication !`,
-            tip: "Enregistrez toujours votre projet au format 'Projet' dans l'application avant d'exporter l'image finale : cela vous permettra de modifier facilement le texte plus tard si nécessaire sans avoir à tout recommencer."
+[[STEPS]]`,
+            visualStepsTitle: "Tutoriel illustré « Ajouter du texte (+T) »",
+            visualSteps: [
+              {
+                title: "Télécharger et ouvrir l'application",
+                image: "/images/formation/bulles/bulle-step-1-icone-app.png",
+                badges: ["Icône bleue +T", "Importer photo"],
+                desc: "Téléchargez l'application **« Ajouter du texte »** (icône bleue +T) sur le Play Store, ouvrez-la et touchez l'écran pour charger l'image de votre scène générée dans Gemini."
+              },
+              {
+                title: "Ouvrir le catalogue des formes",
+                image: "/images/formation/bulles/bulle-step-2-menu-forme.png",
+                badges: ["Ajouter Calque", "Forme"],
+                desc: "Dans la barre d'outils inférieure sous *Ajouter Calque*, appuyez sur **Forme** (flèche verte) afin d'ouvrir la bibliothèque de formes et de bulles."
+              },
+              {
+                title: "Choisir la bulle de dialogue ovale",
+                image: "/images/formation/bulles/bulle-step-3-choix-bulle.png",
+                badges: ["Bulle ovale"],
+                desc: "Sélectionnez la **bulle de dialogue ovale** avec la pointe orientée vers le bas (entourée en vert). Elle s'insère aussitôt au centre de votre scène."
+              },
+              {
+                title: "Mettre la bulle en blanc et bien la placer",
+                image: "/images/formation/bulles/bulle-step-4-ajustement-bulle.png",
+                badges: ["Couleur : Blanc", "Opacité : 100 %"],
+                desc: "Choisissez la couleur **blanche** et conservez l'opacité à **100 %**. Déplacez la bulle au-dessus de votre personnage, pointe dirigée vers lui, sans jamais masquer son visage."
+              },
+              {
+                title: "Saisir votre réplique de dialogue",
+                image: "/images/formation/bulles/bulle-step-5-saisie-texte.png",
+                badges: ["+T Ajouter du texte", "Numéro 1-"],
+                desc: "Appuyez sur **Ajouter du texte (+T)** puis saisissez votre réplique courte (exemple : *« 1- S'il te plaît aide moi »*). Validez avec la coche ✓ en haut à droite.",
+                hint: "Pensez à numéroter « 1- » puis « 2- » dès que deux personnages dialoguent sur la même image."
+              },
+              {
+                title: "Choisir une police nette et la couleur noire",
+                image: "/images/formation/bulles/bulle-step-6-style-police.png",
+                badges: ["Onglet Police", "Texte Noir"],
+                desc: "Ouvrez l'onglet **Police** en bas pour sélectionner une écriture lisible sur mobile, puis appliquez la couleur **noire** afin d'obtenir un contraste net sur le fond blanc."
+              },
+              {
+                title: "Centrer le texte dans la bulle",
+                image: "/images/formation/bulles/bulle-step-7-texte-dans-bulle.png",
+                badges: ["Marges blanches", "Centré"],
+                desc: "Ajustez la taille du texte et glissez-le au centre exact de la bulle en laissant un espace blanc régulier tout autour."
+              },
+              {
+                title: "Apposer votre signature ou logo de page",
+                image: "/images/formation/bulles/bulle-step-8-signature-mr-ben.png",
+                badges: ["Coin bas-droit", "Signature"],
+                desc: "Ajoutez un petit encart discret avec le nom de votre page (ici le badge *« Mr Ben TV »*) dans le coin inférieur droit pour signer votre création et la protéger contre la copie."
+              },
+              {
+                title: "Bonus Flashback : créer le cercle blanc",
+                image: "/images/formation/bulles/bulle-step-9-deuxieme-forme.png",
+                badges: ["Forme → Cercle blanc", "Optionnel"],
+                desc: "Si vous souhaitez ajouter une vignette de rappel dans le coin bas-gauche, retournez dans **Forme** et posez un cercle blanc qui servira de bordure propre."
+              },
+              {
+                title: "Découper la seconde photo en rond",
+                image: "/images/formation/bulles/bulle-step-10-recadrage-format.png",
+                badges: ["Photo → Recadrer", "Cercle ○"],
+                desc: "Importez la seconde image via **Photo**, appuyez sur **Recadrer** en bas, sélectionnez la découpe circulaire **○** puis validez en haut à droite."
+              },
+              {
+                title: "Ajuster la vignette et lancer l'export",
+                image: "/images/formation/bulles/bulle-step-11-vignette-ronde.png",
+                badges: ["Flèche ➔ en haut à droite"],
+                desc: "Superposez votre photo ronde sur le cercle blanc. Une fois votre planche prête, touchez la **flèche noire (➔)** tout en haut à droite."
+              },
+              {
+                title: "Choisir le type de sauvegarde « Image »",
+                image: "/images/formation/bulles/bulle-step-12-menu-sauvegarde.png",
+                badges: ["Format 1024 × 1024", "Enregistrer → Image"],
+                desc: "Sur l'écran récapitulatif **1024 × 1024**, appuyez sur **Image** dans la rubrique Enregistrer.",
+                hint: "Enregistrez également en « Projet » si vous souhaitez pouvoir corriger un mot plus tard sans tout refaire."
+              },
+              {
+                title: "Exporter en PNG qualité 90 %",
+                image: "/images/formation/bulles/bulle-step-13-export-final.png",
+                badges: ["PNG", "Qualité 90 %", "ENREGISTRER"],
+                desc: "Cochez le format **PNG** (ou JPEG), laissez la qualité à **90 %**, puis cliquez sur **ENREGISTRER**. Votre planche BD finale est sauvegardée dans votre galerie !"
+              }
+            ],
+            actionSummary: "Prenez l'image générée à l'Étape 2, ouvrez **Ajouter du texte (+T)** et réalisez les étapes 1 à 8 (les étapes 9 à 11 sont un bonus optionnel pour les vignettes de rappel).",
+            tip: "Sauvegardez toujours votre composition au format « Projet » avant d'exporter l'image finale : vous pourrez ainsi modifier un texte en quelques secondes si besoin."
           }
         ]
       },
@@ -562,54 +601,52 @@ Appuyez sur le bouton noir **« ENREGISTRER »** : votre planche finale est sauv
             title: "4.1 Le Rythme Quotidien, l'Animation de la Page & Le Tremplin Vidéo IA",
             heroImage: "/images/formation/lessons/bd_etape4_croissance_reseaux.jpg",
             type: "step",
-            content: `### La méthode pour faire grandir votre audience et exploser en abonnés
+            content: `### La méthode pour faire grandir votre audience et fidéliser vos abonnés
 
-Créer de magnifiques planches avec des dialogues percutants est indispensable, mais ce qui transforme une page débutante en une communauté active et passionnée, c'est votre rigueur de publication.
-
----
-
-#### 1. Combien de fois publier par jour ?
-
-La régularité est le premier secret pour que les algorithmes de Facebook, TikTok et Instagram recommandent naturellement vos créations :
-
-* **Le minimum indispensable** : Publiez **au moins 2 fois par jour**. Vous pouvez caler une première publication vers la mi-journée (12h - 13h) et une seconde le soir (entre 18h et 21h), aux moments où les gens sont les plus connectés.
-* **Pour une croissance accélérée** : Si vous avez le temps et la capacité de production, vous pouvez monter **jusqu'à 4 publications par jour**.
-* **La règle d'or** : Mieux vaut maintenir 2 posts par jour avec constance 7 jours sur 7, que de publier 5 fois un jour puis disparaître pendant une semaine. La constance habitue votre communauté à attendre votre rendez-vous.
+Créer de belles planches avec des dialogues soignés est indispensable, mais ce qui transforme une jeune page en une grande communauté active, c'est **votre rigueur de publication** jour après jour.
 
 ---
 
-#### 2. Deux types de publications indispensables à alterner
+#### 1. Combien de fois devez-vous publier par jour ?
 
-Pour éviter la monotonie et maintenir un niveau d'interaction élevé sur votre page, alternez deux formats clés :
+La régularité est le premier levier qui pousse les algorithmes de Facebook, TikTok et Instagram à recommander gratuitement vos créations :
 
-* **Les publications d'histoire (Feuilleton BD)** : Ce sont vos épisodes principaux avec suspense. Ils doivent captiver, intriguer et pousser directement les abonnés à commenter, débattre ou répondre avec le sourire et des émotions.
-* **Les publications d'animation de la galerie** : Des publications plus légères pour animer votre communauté entre deux épisodes majeurs. Vous pouvez partager un visuel surprenant, poser un dilemme amusant ou lancer une devinette sur un personnage pour garder votre page vivante et active à tout moment.
+* **Le minimum indispensable** : publiez **au moins 2 fois par jour** — par exemple une première fois vers la pause de midi (\`12h–13h\`) et une seconde fois en soirée (\`18h–21h\`), aux heures où votre public est connecté.
+* **Pour accélérer la croissance** : si vous avez le temps et l'inspiration, vous pouvez monter **jusqu'à 4 publications par jour**.
+* **La règle d'or de la constance** : mieux vaut tenir **2 publications par jour, 7 jours sur 7**, que d'en poster 5 le dimanche puis de disparaître toute la semaine. La constance habitue vos abonnés à venir chercher votre rendez-vous quotidien.
+
+#### 2. Alternez deux types de publications complémentaires
+
+Pour éviter la monotonie et garder un fort taux d'interaction sur votre page :
+
+* **Les publications de feuilleton BD** : vos épisodes principaux avec suspense et question finale en légende pour faire débattre et réagir votre communauté.
+* **Les publications d'animation de galerie** : entre deux épisodes majeurs, partagez une image amusante, un petit dilemme ou une devinette autour d'un personnage pour faire sourire et maintenir votre page vivante.
+
+#### 3. Activez l'algorithme dès les 30 premières minutes
+
+Juste après la mise en ligne, restez présent pendant **30 minutes** pour répondre aux premiers commentaires avec chaleur et simplicité. Les répliques qui touchent au quotidien et font sourire sont celles qui génèrent le plus de partages spontanés.
+
+Voici la synthèse visuelle de votre planning gagnant au quotidien :
+
+[[DIAGRAM:bd-schedule]]
 
 ---
 
-#### 3. Déclencher un maximum de réactions dès la première heure
+#### Pour aller plus loin : La Création de Vidéos Virales avec l'IA
 
-Pour que votre publication devienne virale et soit montrée à des milliers de personnes hors de votre cercle d'abonnés :
-
-* **Les 30 premières minutes sont cruciales** : Répondez aux premiers commentaires dès la mise en ligne pour envoyer un signal fort à l'algorithme.
-* **Privilégiez les émotions et le sourire** : Les répliques qui font sourire, qui surprennent ou qui touchent à la vie quotidienne sont celles qui génèrent le plus de partages naturels.
-
----
-
-#### 4. Pour aller plus loin : La Création de Vidéos Virales avec l'IA
-
-Les planches de BD sont idéales pour fidéliser vos lecteurs, mais pour toucher une audience encore plus vaste sur TikTok, Reels et Shorts, la vidéo animée est le format roi. Si vous souhaitez apprendre à donner vie à vos personnages et animer vos scènes sans rien dépenser, découvrez la formation complète ci-dessous :`,
+Les planches de bande dessinée sont idéales pour fidéliser profondément vos lecteurs. Pour toucher une audience encore plus large sur **TikTok, Facebook Reels et YouTube Shorts**, la vidéo animée parlante au format vertical est le format roi. Si vous souhaitez apprendre à donner vie à vos personnages gratuitement depuis votre téléphone, découvrez la Formation 2 ci-dessous :`,
             promoButton: {
               text: "Découvrir la Formation Vidéos IA",
               bookId: "livre-videos-ia"
             },
+            actionSummary: "Planifiez dès aujourd'hui vos **2 premières publications de demain** (midi et soir) : sur les réseaux sociaux, la régularité dès le premier épisode compte plus que la recherche de perfection.",
             checklist: [
-              "Publier au minimum 2 fois par jour (jusqu'à 4 fois selon votre rythme)",
-              "Alterner entre épisodes scénarisés et publications d'animation de la page",
-              "Poser des questions ouvertes pour inciter les abonnés à débattre et commenter",
-              "Répondre rapidement aux premières réactions pour activer l'algorithme"
+              "Publier au minimum 2 fois par jour (jusqu'à 4 fois selon votre disponibilité)",
+              "Alterner entre épisodes scénarisés et petites publications d'animation",
+              "Terminer chaque légende par une question ouverte qui incite à commenter",
+              "Répondre activement aux premiers commentaires dans les 30 premières minutes"
             ],
-            tip: "La régularité bat le talent : publiez chaque jour à heures fixes, vos abonnés deviendront rapidement accros à votre feuilleton."
+            tip: "La régularité bat le talent : publiez chaque jour à heures fixes et vos abonnés prendront vite l'habitude d'attendre votre épisode du soir."
           }
         ]
       }
@@ -639,148 +676,161 @@ Les planches de BD sont idéales pour fidéliser vos lecteurs, mais pour toucher
             title: "Vue d'ensemble : Ce que résume cette formation",
             heroImage: "/images/formation/lessons/video_etape1_gemini_prompt.jpg",
             type: "intro",
-            content: `### Bienvenue dans ma méthode de création vidéo
+            content: `### Bienvenue dans ma méthode de création de vidéos virales avec l'IA
 
-Aujourd'hui sur les réseaux sociaux, la vidéo courte au format vertical est devenue le moyen le plus puissant et le plus rapide au monde pour capter l'attention et faire grandir une communauté.
+Aujourd'hui sur les réseaux sociaux, la vidéo courte au format vertical plein écran (\`9:16\`) est devenue le moyen le plus rapide et le plus puissant au monde pour capter l'attention et faire exploser une communauté sur **TikTok, Facebook Reels et YouTube Shorts**.
 
-Des millions d'utilisateurs parcourent chaque jour TikTok, Facebook Reels et YouTube Shorts. Une simple image retient l'œil deux secondes, mais une vidéo animée vibrante captive, touche l'émotion et pousse naturellement à s'abonner.
+Une simple image fixe retient le regard deux secondes, mais une courte scène animée où vos personnages bougent, expriment de vraies émotions et **parlent directement en français** captive instantanément le spectateur et le pousse naturellement à s'abonner.
 
-Pourtant, la plupart des débutants se bloquent : ils pensent qu'il faut un studio d'enregistrement, un micro professionnel, des voix compliquées enregistrées à part ou des logiciels de montage payants. C'est faux.
+Pourtant, la majorité des débutants hésitent à se lancer parce qu'ils imaginent qu'il faut un studio, un micro professionnel, enregistrer sa propre voix ou payer des logiciels de montage complexes. C'est totalement faux.
 
-Dans cette formation, je vais vous transmettre **ma méthode directe, concrète et 100% accessible avec un simple téléphone portable**. Vous allez apprendre à partir d'une simple image de base pour lui donner vie, mouvement et émotion en clips courts grâce à l'intelligence artificielle, puis à les assembler en véritables feuilletons vidéos viraux sans rien dépenser.
-
-#### Ce que vous allez maîtriser pas à pas :
-
-Cette formation est construite comme un parcours progressif en 3 étapes indispensables :
-
-* **Étape 1 : Le Rôle de Google Gemini — De l'Image au Prompt Vidéo Court** — Comment apprêter votre fil de discussion avec Gemini, verrouiller le format vertical 9:16 et lui faire rédiger des prompts courts et percutants avec les actions et les répliques intégrées.
-* **Étape 2 : Google Flow & L'Assemblage — Génération des Clips, Secrets des Crédits & Montage (CapCut / YouCut)** — La méthode pour générer vos clips en quelques secondes, l'astuce du multi-comptes pour les crédits gratuits illimités, et la fusion rapide de vos séquences avec votre signature de chaîne.
-* **Étape 3 : La Stratégie de Publication & Croissance sur les Réseaux** — Le rythme quotidien (minimum 1 vidéo/jour), les créneaux d'or, la magie des hashtags sous la description et le tremplin du Storytelling BD.
-
-Vous n'avez pas besoin de compétences techniques avancées. Avec votre téléphone, une connexion internet et de la méthode, vous avez entre les mains tout ce qu'il faut pour commencer.`,
-            tip: "Prenez le temps d'assimiler chaque étape dans l'ordre. La puissance d'une vidéo commence toujours par la clarté de votre intention."
-          },
-          {
-            pageNumber: 2,
-            title: "1.1 Apprêter l'interface de discussion avec Google Gemini",
-            heroImage: "/images/formation/lessons/video_etape1_gemini_prompt.jpg",
-            type: "step",
-            content: `### Comment conditionner Google Gemini pour devenir votre scénariste vidéo
-
-Si vous arrivez dans Google Gemini et que vous lui demandez simplement : *« Fais-moi une vidéo »*, vous obtiendrez des pavés de texte inutiles, des prompts trop longs ou des explications inadaptées.
-
-Pour obtenir des résultats parfaits, vous devez d'abord **apprêter votre fil de discussion** en lui fixant des règles de travail strictes et non négociables.
+Dans cette formation, je vais vous transmettre **ma méthode complète, directe et 100 % accessible sur smartphone** pour transformer de simples images verticales en véritables feuilletons vidéo animés et parlants, sans dépenser un centime en logiciels.
 
 ---
 
-#### Le message d'amorce à copier et envoyer à Google Gemini
+#### Ce que contient concrètement cette formation (en 3 étapes progressives)
 
-Ouvrez une conversation dans **Google Gemini** (gemini.google.com ou sur l'application mobile) et collez ce message de cadrage avant de commencer la moindre création :
+Chaque chapitre a été conçu pour vous guider pas à pas, avec des **explications claires**, des **prompts prêts à copier**, des **captures d'écran réelles** et un **cas pratique complet** :
 
-\`\`\`cadrage
+* **Étape 1 : Google Gemini — De l'Image 9:16 au Prompt Vidéo Court (Pages 2 à 3)**
+  Vous comprendrez pourquoi le format vertical \`9:16\` est indispensable *(avec un modèle bonus prêt à copier si vous n'avez pas encore votre première image verticale)*. Je vous donne mon **message de cadrage officiel** pour transformer Google Gemini en scénariste vidéo, puis nous étudierons en détail le cas pratique **Koffi & Amina** : pourquoi envoyer la photo en premier évite les inversions de voix, et comment doser vos paroles pour des clips de 6 ou 8 secondes.
+
+* **Étape 2 : Google Flow, Crédits Gratuits Illimités & Montage Mobile (Page 4)**
+  Vous suivrez un **tutoriel complet en 10 étapes illustrées par des captures réelles** sur **Google Flow** avec le modèle \`Veo 3.1 - Lite\` pour animer votre photo et télécharger votre fichier MP4. Je vous partage ensuite **mon astuce des crédits gratuits illimités** pour ne jamais être bloqué, puis la méthode simple pour assembler vos séquences, poser votre signature de chaîne et exporter en 1080p sur **CapCut** ou **YouCut**.
+
+* **Étape 3 : La Stratégie de Publication & Croissance Virale (Page 5)**
+  Vous aurez entre les mains mon plan complet de publication : le rythme minimum d'une vidéo par jour, les **2 créneaux horaires d'or**, la formule précise des **4 à 5 hashtags ciblés** sous la description, la règle des 3 premières secondes et l'engagement des 15 premières minutes.
+
+---
+
+#### De quoi avez-vous besoin pour suivre ce livre ?
+
+Aucune compétence technique particulière n'est requise. Il vous suffit simplement de votre **smartphone**, d'un **compte Google gratuit** et de suivre les étapes tranquillement dans l'ordre. Tout ce que vous aurez à faire sera expliqué clairement avant chaque démonstration.
+
+[[DIAGRAM:video-roadmap]]`,
+            tip: "Prenez le temps de lire chaque étape dans l'ordre. La qualité d'une vidéo IA réussie repose autant sur la précision du prompt court que sur la régularité de vos publications."
+          },
+          {
+            pageNumber: 2,
+            title: "1.1 Préparer votre Image 9:16 & Apprêter Google Gemini",
+            heroImage: "/images/formation/lessons/video_etape1_gemini_prompt.jpg",
+            type: "step",
+            content: `### 1. Pourquoi votre image de départ doit-elle être au format vertical 9:16 ?
+
+Avant même d'écrire votre premier prompt vidéo, vérifiez toujours les proportions de votre image de base. Les planches BD classiques pour Facebook sont carrées (\`1:1\`), mais sur **TikTok, Facebook Reels et YouTube Shorts**, le spectateur tient son téléphone verticalement.
+
+Si vous animez une image carrée, votre vidéo s'affichera avec de grandes bandes noires en haut et en bas, ce qui fait chuter l'attention et pénalise votre portée. Il vous faut donc impérativement une **image verticale plein écran au format \`9:16\`** :
+
+[[DIAGRAM:video-916-prep]]
+
+#### Bonus Débutant : Vous n'avez pas encore d'image verticale 9:16 ?
+
+Si vous commencez directement par cette Formation 2 et que vous n'avez pas encore d'image verticale dans votre galerie, vous pouvez en générer une en quelques secondes dans **Google Gemini** *(dans une conversation séparée)* en copiant ce modèle de base que vous pouvez modifier à volonté :
+
+\`\`\`video_image_prompt
+Vertical 9:16 portrait composition, ultra realistic African digital painting style, soft cinematic Netflix-style African drama. Inside a warm African family living room with dramatic evening lamp lighting. A young African woman wearing a yellow and green wax print dress with neat braids holds a red confidential folder tightly against her chest, emotional eyes looking intensely at an African man in a black suit and open white collar shirt who looks stunned with tears in his eyes. High detail, expressive faces, vertical 9:16 full-screen mobile framing, 8K quality, no text, no watermark.
+\`\`\`
+
+---
+
+### 2. Comment conditionner Google Gemini pour devenir votre scénariste vidéo ?
+
+Une fois votre image verticale \`9:16\` enregistrée dans votre téléphone, ouvrez **un nouveau fil de discussion dans Google Gemini** qui servira uniquement à rédiger vos prompts vidéo.
+
+Si vous lui demandez directement *« Fais-moi un prompt vidéo »* sans cadrage, Gemini risque de vous écrire des pavés trop longs, d'oublier le format \`9:16\` ou d'essayer de générer une image à la place du texte.
+
+Pour obtenir un résultat propre à chaque scène, envoyez-lui **une seule fois** ce message de cadrage initial qui fixe toutes ses règles de travail :
+
+\`\`\`gemini_cadrage
 Tu es mon assistant réalisateur et scénariste vidéo spécialisé dans la création de feuilletons courts pour les réseaux sociaux.
 
 Voici les règles absolues que tu dois respecter pour chaque scène :
 1. Je vais t'envoyer les images de mes scènes de feuilleton au fur et à mesure, accompagnées d'une brève description en français de ce que font les personnages et de leurs paroles.
 2. Ton rôle unique est de rédiger un prompt vidéo court, concis et cinématographique en anglais, destiné à un outil de génération vidéo (Google Flow).
 3. Le prompt doit TOUJOURS être calibré pour le format vertical 9:16 (format plein écran pour TikTok, Facebook Reels et YouTube Shorts).
-4. Le prompt doit rester TRÈS COURT (3 à 5 lignes maximum). Il doit décrire le mouvement subtil de caméra, l'émotion du personnage, l'ambiance lumineuse, et intégrer les répliques ou paroles avec la voix indiquée entre parenthèses : ("paroles du personnage").
+4. Le prompt doit rester TRÈS COURT (3 à 5 lignes maximum). Il doit décrire le mouvement subtil de caméra, l'émotion du personnage, l'ambiance lumineuse, et intégrer les répliques exactes à prononcer en français entre parenthèses et guillemets : ("paroles du personnage").
 5. Tu ne dois JAMAIS générer d'image toi-même. Fournis-moi uniquement le prompt vidéo final dans un bloc de texte propre, prêt à être copié.
 
 Réponds simplement "C'est bien compris réalisateur, envoie-moi ta première image et ton action !" pour valider.
 \`\`\`
 
----
+#### Pourquoi Google Gemini est l'outil idéal pour cette étape ?
 
-#### Pourquoi Google Gemini est l'outil idéal pour cette étape
+**Google Gemini** est 100 % gratuit avec votre compte Google habituel et dispose d'une vision artificielle particulièrement fine : dès que vous lui montrez une photo, il reconnaît immédiatement les tenues, les couleurs, les expressions et les accessoires afin d'écrire des prompts vidéo courts parfaitement calibrés pour Google Flow.
 
-Contrairement à d'autres outils, **Google Gemini** est 100% gratuit, accessible directement avec votre compte Google habituel, et possède une vision artificielle d'une précision remarquable pour analyser instantanément les visages, vêtements et ambiances de vos images afin de rédiger des prompts vidéo en anglais parfaitement calibrés pour Google Flow.`,
+[[APPS:gemini|Accès direct à Google Gemini]]`,
+            actionSummary: "Ouvrez **Google Gemini**, démarrez une **nouvelle discussion dédiée**, collez le **Message de cadrage** ci-dessus et attendez sa confirmation avant d'envoyer votre première image.",
             checklist: [
-              "Le fil de discussion est dédié uniquement à la création des prompts de votre série",
-              "Le format 9:16 vertical est expressément verrouillé dans les consignes",
-              "L'interdiction de générer des images est clairement rappelée à Gemini"
+              "Vous disposez d'au moins une image verticale 9:16 dans votre galerie",
+              "Votre fil de discussion dans Gemini est dédié exclusivement aux prompts vidéo",
+              "Le format vertical 9:16 et l'interdiction de générer des images sont bien verrouillés"
             ],
-            tip: "Ne mélangez jamais vos recherches du quotidien dans ce fil : conservez cette conversation ouverte pour toute la durée de votre feuilleton."
+            tip: "Ne mélangez jamais vos recherches personnelles dans ce fil Gemini : gardez cette conversation propre pour toute la durée de votre feuilleton."
           },
           {
             pageNumber: 3,
             title: "1.2 La méthode d'envoi scène par scène & L'Exemplaire de Prompt",
             heroImage: "/images/formation/lessons/video_etape1_gemini_prompt.jpg",
             type: "step",
-            content: `### Le déroulement concret pour chaque scène de votre feuilleton
+            content: `### Le déroulement concret sur un exemple réel : Koffi & Amina
 
-Pour bien comprendre comment animer vos personnages sans la moindre erreur, prenons un exemple concret et direct : **une scène de confrontation dramatique entre deux personnages, Koffi et Amina**.
-
-Amina détient un dossier confidentiel contre sa poitrine et vient demander des comptes à Koffi dans le salon familial.
+Pour bien comprendre comment faire bouger et parler vos personnages sans la moindre erreur de voix, prenons une scène concrète de confrontation dramatique : **Amina** *(robe wax jaune et verte, tenant un dossier rouge contre sa poitrine)* vient demander la vérité à **Koffi** *(costume noir, chemise blanche entrouverte, les larmes aux yeux)* dans le salon familial.
 
 ---
 
-#### 1. L'image de base générée au format vertical 9:16
+#### 1. Pourquoi devez-vous TOUJOURS envoyer la photo à Gemini en premier ?
 
-Voici l'image de départ que nous avons préparée pour ce premier plan :
+C'est la règle d'or de cette étape : **importez toujours l'image de votre scène dans Google Gemini avant de décrire les gestes et les paroles.**
 
-![L'image de départ générée au format vertical 9:16 : Amina en robe wax jaune tenant le dossier rouge face à Koffi en costume](/images/formation/scene-video-koffi-amina.jpg)
+Lorsque votre scène met en présence deux personnages, l'outil de génération vidéo (Google Flow) doit savoir avec précision **qui parle et qui reste silencieux**. Si vous écrivez seulement un texte sans montrer la photo *(« Elle lui crie dessus pendant qu'il se tait »)*, l'IA peut facilement s'emmêler : elle risque de faire bouger les lèvres de l'homme sur la voix de la femme, ou de faire parler les deux en même temps.
 
-Regardez attentivement cette image : nous avons deux personnages aux allures bien distinctes :
-* **Koffi** : costume noir élégant, chemise blanche entrouverte, regard bouleversé et larmes aux yeux.
-* **Amina** : robe wax jaune et verte, tresses soignées, visage ému et dossier rouge serré fermement contre elle.
+En envoyant d'abord la photo à Gemini, celui-ci repère la robe wax jaune d'Amina et le costume noir de Koffi, puis relie explicitement chaque parole à la bonne tenue dans le prompt en anglais. **Résultat : zéro inversion de voix sur Google Flow.**
 
 ---
 
-#### 2. Pourquoi devez-vous TOUJOURS envoyer l'image à Gemini en premier ?
+#### 2. Le dosage des paroles selon la durée du clip (6 secondes vs 8 secondes)
 
-C'est une règle d'or fondamentale : **envoyez toujours votre image à Google Gemini avant de décrire l'action et les dialogues.**
+Une scène vidéo peut contenir un monologue ou un court échange à deux, mais **la longueur du texte doit strictement respecter la durée de votre clip** :
 
-**Pourquoi cette étape est-elle indispensable ?**  
-Quand votre scène réunit deux personnages, l'outil de génération vidéo (Google Flow) a impérativement besoin de savoir **qui parle et qui bouge**.
+* **Pour un clip de 6 secondes** : limitez-vous à **une seule réplique courte de 4 à 6 mots maximum**.
+* **Pour un clip de 8 secondes (durée standard de Veo 3.1 - Lite)** : vous pouvez placer **une belle réplique expressive ou deux très courtes répliques (10 à 12 mots au total)**.
 
-Si vous vous contentez d'écrire un prompt sans photo du type : *« L'homme et la femme se disputent et elle lui crie dessus »*, l'intelligence artificielle risque de s'emmêler : elle peut faire bouger les lèvres de l'homme avec la réplique d'Amina, ou faire parler les deux personnages en même temps de façon incohérente.
+> **Deux pièges à éviter absolument :**
+> 1. **Trop de paroles** : si vous écrivez une phrase trop longue, la voix va accélérer anormalement et le clip va se couper net avant la fin de la réplique.
+> 2. **Ne mettez pas de \`1-\` devant les dialogues vidéo** : contrairement aux bulles de BD écrites où l'on numérote \`1-\` et \`2-\`, en vidéo parlante écrivez uniquement les mots à prononcer *(ex : \`("Dis-moi la vérité Koffi !")\`)* pour que la voix IA ne lise pas le chiffre « Un ».
 
-En transmettant d'abord la photo à **Google Gemini**, l'IA analyse et mémorise tous les repères visuels (les vêtements, les couleurs, les accessoires et les visages). Dans le prompt en anglais qu'elle va produire, Gemini relie directement chaque parole à la tenue du bon personnage (*« the woman in the yellow wax dress speaks... while the man in the black suit looks down... »*). **Résultat : aucun risque d'inversion, chaque acteur anime sa propre voix avec précision !**
+Voici le schéma visuel qui récapitule la règle de la photo en premier ainsi que la jauge de longueur des paroles :
 
----
-
-#### 3. Le calcul du temps et des paroles : Adapter vos répliques (6 secondes vs 8 secondes)
-
-Une scène vidéo n'est pas cantonnée à un monologue : vous pouvez très bien faire dialoguer deux personnages. **Mais la longueur de vos conversations dépend strictement du nombre de secondes que vous choisissez pour votre clip :**
-
-* **Pour un clip de 6 secondes :**  
-  6 secondes passent extrêmement vite. Vous devez limiter les paroles à **une seule réplique percutante (4 à 6 mots)** ou un échange ultra-court.
-  
-* **Pour un clip de 8 secondes :**  
-  Vous disposez de plus de temps pour installer un véritable échange de **deux courtes répliques bien rythmées (environ 10 à 12 mots au total)**.
-
-> **Le piège du surplus de paroles :**  
-> Si vous mettez trop de conversations dans un clip de 6 secondes, cela ne va pas déformer le visage de vos personnages, mais la voix va débiter les mots à une vitesse anormale et précipitée. Pire encore : **le clip de 6 secondes va se couper net et tronquer la phrase avant la fin !** Prenez toujours le temps de bien doser vos répliques en fonction de la durée choisie.
+[[DIAGRAM:photo-first-rule]]
 
 ---
 
-#### 4. L'échange en situation réelle dans Google Gemini
+#### 3. L'échange réel dans Google Gemini (touchez la capture pour l'agrandir)
 
-Voici concrètement comment vous formulez votre demande à Gemini après avoir importé l'image :
+![Capture réelle dans Google Gemini — Image 9:16 importée en premier, consigne en français, puis prompt vidéo court prêt à copier](/images/formation/gemini-video-prompt-exchange.jpg)
 
-![Capture réelle dans Google Gemini — L'image importée, la consigne pour un clip de 6s avec la réplique, et le prompt cinématique généré avec le bouton Copier](/images/formation/gemini-video-prompt-exchange.jpg)
+#### Ce que vous envoyez à Gemini juste après avoir attaché votre photo :
 
-* **Ce que vous écrivez à Gemini avec la photo :**  
-  *« Voici l'image de ma scène. Pour un clip de 6 secondes sur Google Flow, décris l'action et les vêtements pour qu'Amina parle en premier : ("1- Dis-moi la vérité Koffi !"). Prompt vertical 9:16 très court. »*
-
----
-
-#### 5. Le Prompt Vidéo Court prêt à être copié pour Google Flow
-
-Gemini formule alors instantanément ce prompt cinématique court, direct et parfaitement calibré pour Google Flow :
-
-\`\`\`prompt
-Vertical 9:16 cinematic video. Slow dramatic push-in on the African man in the black suit and white shirt, and the young African woman in the yellow and green wax print dress holding a red folder. Tear-streaked faces with intense emotion. The woman speaks firmly with a trembling desperate voice: ("1- Dis-moi la vérité Koffi !"). The man looks down stunned and silent. Dramatic cinematic living room lighting. Ultra-realistic African drama.
+\`\`\`video_consigne
+Voici l'image de ma scène. Pour un clip de 6 à 8 secondes sur Google Flow, décris l'action et les vêtements pour qu'Amina (la femme en robe wax jaune) parle avec émotion en disant : ("Dis-moi la vérité Koffi !"), pendant que Koffi (l'homme en costume noir) reste silencieux et bouleversé. Prompt vertical 9:16 très court.
 \`\`\`
 
-Pour la scène suivante de votre épisode, restez simplement dans la même discussion Gemini : importez la photo suivante et décrivez l'action suivante pour obtenir votre prompt vidéo n°2 !`,
+#### Le Prompt Vidéo Court renvoyé par Gemini (prêt pour Google Flow) :
+
+\`\`\`video_prompt
+Vertical 9:16 cinematic video. Slow dramatic push-in on the African man in the black suit and white shirt, and the young African woman in the yellow and green wax print dress holding a red folder. Tear-streaked faces with intense emotion. The woman in the yellow wax print dress speaks firmly with a trembling desperate voice: ("Dis-moi la vérité Koffi !"). The man in the black suit looks down stunned and silent. Dramatic cinematic living room lighting. Ultra-realistic African drama.
+\`\`\`
+
+Pour la scène suivante de votre feuilleton, restez simplement dans la même discussion Gemini : importez votre image n°2 et décrivez l'action n°2 pour obtenir immédiatement le prompt vidéo suivant.
+
+[[APPS:gemini,google-flow|Préparez votre prompt sur Gemini puis ouvrez Google Flow]]`,
+            actionSummary: "Importez votre photo `9:16` dans votre fil **Google Gemini**, envoyez votre consigne courte sur le modèle ci-dessus, puis copiez le prompt anglais obtenu pour le coller dans **Google Flow** à la page suivante.",
             checklist: [
-              "La photo de la scène est bien envoyée en premier à Gemini pour ancrer les vêtements et les rôles",
-              "La quantité de répliques est rigoureusement adaptée à la durée du clip (6s ou 8s)",
-              "Les paroles exactes du personnage sont indiquées entre guillemets et parenthèses : (\"...\")"
+              "La photo 9:16 est bien envoyée en premier dans Google Gemini",
+              "La longueur des paroles respecte la jauge (4–6 mots pour 6s, 10–12 mots max pour 8s)",
+              "Les paroles sont entre parenthèses et guillemets (\"...\") sans numéro devant"
             ],
-            tip: "Cliquez sur le bouton « Copier » sur la carte blanche ci-dessus pour coller directement le prompt dans Google Flow."
+            tip: "Avec Veo 3.1 - Lite sur Google Flow, vos clips durent 8 secondes : profitez-en pour laisser une seconde de respiration émotionnelle sur les regards avant ou après la réplique."
           }
         ]
       },
@@ -792,138 +842,122 @@ Pour la scène suivante de votre épisode, restez simplement dans la même discu
         pages: [
           {
             pageNumber: 4,
-            title: "2.1 Génération sur Google Flow & Montage Rapide (CapCut / YouCut)",
+            title: "2.1 Génération sur Google Flow (10 Étapes) & Montage Rapide",
             heroImage: "/images/formation/lessons/video_etape2_google_flow.jpg",
             type: "step",
-            content: `### Du Prompt au Clip Vidéo : Le Guide Pas à Pas sur Google Flow
+            content: `### 1. Du Prompt au Clip Vidéo Parlant : Guide Pas-à-Pas sur Google Flow
 
-Une fois votre prompt préparé dans Google Gemini, vous ouvrez **Google Flow** (\`flow.google.com\`) sur le navigateur de votre smartphone. Suivez ces 10 étapes simples pour générer votre vidéo et la télécharger.
+Une fois votre prompt vidéo court copié depuis Google Gemini, ouvrez **Google Flow** (\`flow.google\`) directement dans le navigateur de votre smartphone. Google Flow utilise le modèle **\`Veo 3.1 - Lite\`** qui génère des clips verticaux parlants de **8 secondes en 720p** pour seulement **10 crédits gratuits**.
 
----
+Suivez attentivement ces **10 gestes exacts** (touchez n'importe quelle capture pour l'agrandir en plein écran) :
 
-#### 1. Créer votre espace de travail
+[[APPS:google-flow|Accès direct à Google Flow]]
 
-![1. Accueil Google Flow — Cliquez sur Nouveau projet](/images/formation/google-flow/01-accueil-nouveau-projet.png)
-
-* **Ce qu'il faut faire :** Rendez-vous sur \`flow.google.com\` avec votre compte Google et appuyez sur le bouton **\`+ Nouveau projet\`**.
+[[STEPS]]
 
 ---
 
-#### 2. L'espace de création vierge
+### 2. Le Secret des Crédits Gratuits Illimités de Mr Ben
 
-![2. Canevas vierge prêt pour la création](/images/formation/google-flow/02-espace-projet-vierge.png)
+Sur Google Flow, chaque génération de clip de 8 secondes consomme **10 crédits** sur votre solde gratuit. Une question revient souvent : *« Que faire lorsque mes crédits gratuits arrivent à zéro ? »*
 
-* **Ce qu'il faut faire :** Vous arrivez sur votre espace de travail. C'est ici que vous allez déposer vos visuels et gérer vos clips.
-
----
-
-#### 3. Configurer le format 9:16 et le modèle vidéo
-
-![3. Panneau de réglage — Vidéo, Format vertical 9:16, Veo 3.1 Lite](/images/formation/google-flow/03-configuration-video-9-16.png)
-
-* **Ce qu'il faut faire :** Ouvrez le panneau de réglages en bas et ajustez impérativement ces 3 options :
-  * Activez l'onglet **\`Vidéo\`** (au lieu d'Image).
-  * Cochez le format vertical **\`9:16\`** (format plein écran obligatoire pour TikTok, Reels et Shorts).
-  * Choisissez le modèle **\`Veo 3.1 - Lite\`** *(Durée : 8 s • Résolution : 720p • Coût : 10 crédits)*.
+La solution est très simple et ne vous coûte rien : appuyez simplement sur votre photo de profil en haut à droite de Google Flow, cliquez sur **Déconnexion**, puis reconnectez-vous avec un **autre compte Google** *(vous pouvez créer gratuitement autant d'adresses Gmail que nécessaire)*. Vous disposez aussitôt d'un nouveau solde complet de crédits gratuits pour continuer vos épisodes sans interruption.
 
 ---
 
-#### 4. Ouvrir le menu d'importation
+### 3. L'Assemblage de vos Clips & Votre Signature de Chaîne (CapCut ou YouCut)
 
-![4. Menu d'options — Appuyez sur Importer](/images/formation/google-flow/04-menu-importer-image.png)
+Une fois que vous avez téléchargé vos différents extraits MP4 dans la galerie de votre smartphone *(par exemple 3 ou 4 clips de 8 secondes pour former un épisode complet de 24 à 32 secondes)*, il ne reste plus qu'à les réunir en une seule vidéo fluide.
 
-* **Ce qu'il faut faire :** En haut de votre écran, touchez l'icône **\`+\`**, puis appuyez sur **\`Importer\`**.
+Deux applications gratuites sur mobile font cela parfaitement selon votre préférence :
 
----
+* **CapCut — La plus complète** : idéale si vous aimez ajouter des transitions fines, des effets sonores, des sous-titres stylisés ou retoucher précisément les couleurs.
+* **YouCut — La plus légère et rapide** : parfaite si vous débutez et que vous voulez simplement aligner vos clips, poser votre nom de chaîne et exporter en deux minutes sans aucun menu compliqué.
 
-#### 5. Téléverser votre image de scène
+#### Les 4 gestes d'assemblage à suivre dans l'ordre :
 
-![5. Chargement de votre photo depuis la galerie](/images/formation/google-flow/05-chargement-image-galerie.png)
+1. **Créer un nouveau projet** dans CapCut ou YouCut.
+2. **Importer vos clips MP4 dans l'ordre chronologique** *(Scène 1, Scène 2, Scène 3…)*.
+3. **Poser votre signature de chaîne** : avec l'outil *Texte*, placez discrètement votre pseudo *(ex : \`@VotreChaine\`)* dans un coin supérieur de l'écran. Cela protège votre travail contre le vol de vidéos et permet aux nouveaux spectateurs de retrouver votre page pour s'abonner.
+4. **Exporter en haute qualité** : vérifiez le format **vertical \`9:16\`**, choisissez **\`1080p\`** et lancez l'exportation.
 
-* **Ce qu'il faut faire :** Sélectionnez dans la galerie de votre téléphone l'image que vous souhaitez animer. La jauge de progression s'affiche jusqu'à 100%.
+Voici la synthèse visuelle de l'astuce des crédits gratuits et du montage sur smartphone :
 
----
+[[DIAGRAM:credits-trick]]
 
-#### 6. L'image est chargée sur votre canevas
-
-![6. Image source prête sur le canevas de travail](/images/formation/google-flow/06-image-prete-canevas.png)
-
-* **Ce qu'il faut faire :** Votre photo apparaît maintenant sous forme de vignette (ex: \`1001066949.jpg\`) directement sur votre plan de travail.
-
----
-
-#### 7. Attacher l'image et coller le prompt
-
-![7. Image attachée en bas et collage du prompt](/images/formation/google-flow/07-coller-prompt-generer.png)
-
-* **Ce qu'il faut faire :** 
-  * Touchez l'image pour l'accrocher dans le champ de saisie en bas (une petite vignette apparaît avec une croix).
-  * Collez votre prompt en anglais préparé dans Gemini à l'emplacement **\`Collez le prompt\`**.
-  * Appuyez sur la **flèche d'envoi (\`➔\`)** pour lancer la création.
-
----
-
-#### 8. Votre clip vidéo est généré
-
-![8. Vidéo générée avec l'icône Play à côté de l'image](/images/formation/google-flow/08-video-generee-canevas.png)
-
-* **Ce qu'il faut faire :** Au bout de quelques instants, votre vidéo terminée apparaît à côté de votre photo avec le logo **Play (▶)**.
-
----
-
-#### 9. Vérifier le résultat en plein écran
-
-![9. Lecteur plein écran pour contrôler le mouvement et le son](/images/formation/google-flow/09-lecteur-video-plein-ecran.png)
-
-* **Ce qu'il faut faire :** Touchez la vidéo pour l'ouvrir dans le lecteur plein écran. Lancez la lecture pour vérifier que les mouvements sont naturels et que la voix résonne bien pendant les 8 secondes.
-
----
-
-#### 10. Télécharger le fichier MP4 sur votre téléphone
-
-![10. Menu de téléchargement — Télécharger la vidéo](/images/formation/google-flow/10-telecharger-video-mp4.png)
-
-* **Ce qu'il faut faire :** Cliquez sur l'icône d'options en haut à droite du lecteur et choisissez **\`Télécharger la vidéo\`**. Le fichier MP4 est immédiatement enregistré dans votre téléphone, prêt pour le montage !
-
----
-
-#### Le Secret des Crédits Illimités de Mr Ben
-
-Sur Google Flow, chaque clip de 8 secondes consomme **10 crédits** sur votre solde gratuit quotidien. 
-
-* **L'astuce pour ne jamais être bloqué :** Dès que vos crédits du jour arrivent à zéro, appuyez sur votre photo de profil en haut à droite, déconnectez-vous et connectez-vous avec un second compte Google (vous pouvez en créer autant que vous voulez gratuitement).
-* Vous récupérez instantanément un **nouveau pack complet de crédits gratuits** pour continuer à créer vos scènes sans interruption et sans jamais débourser un centime !
-
----
-
-#### 11. L'Assemblage de vos clips & La Signature de Chaîne (CapCut ou YouCut)
-
-Une fois tous vos extraits vidéo téléchargés dans votre téléphone (que vous ayez généré des séquences courtes de 6s, 8s, 10s ou plus selon les besoins de votre histoire), vous n'avez pas besoin d'ordinateur ni de logiciel complexe pour les fusionner en un feuilleton continu.
-
-Tout se fait directement sur votre smartphone grâce à deux applications gratuites indispensables :
-
-* **CapCut — La plus puissante et la plus complète :**  
-  C'est l'application de référence des créateurs de contenu professionnels. Elle propose une panoplie impressionnante d'outils avancés, des transitions travaillées, des effets visuels soignés et un contrôle très précis sur l'audio et le texte. Si vous aimez peaufiner vos vidéos dans les moindres détails, CapCut est l'outil parfait.
-
-* **YouCut — La plus simple, rapide et facile à utiliser :**  
-  Si vous débutez et que vous voulez aller droit au but sans vous perdre dans des menus compliqués, YouCut est le choix idéal. Très légère et ultra-intuitive, elle permet de charger vos clips, de les ordonner, de couper les surplus et d'exporter votre film en quelques clics sans aucune prise de tête.
-
----
-
-#### La méthode d'assemblage pas à pas :
-
-1. **Créer un nouveau projet :** Ouvrez l'application de votre choix (CapCut ou YouCut) sur votre smartphone et appuyez sur **Nouveau projet**.
-2. **Importer vos clips dans l'ordre chronologique :** Sélectionnez dans votre galerie tous les fichiers MP4 téléchargés depuis Google Flow, en respectant la suite logique de vos scènes (Scène 1, Scène 2, Scène 3...).
-3. **Apposer votre signature de chaîne (Le réflexe indispensable) :** Utilisez l'outil **Texte** pour inscrire votre nom de chaîne ou pseudo dans un coin supérieur de la vidéo (par exemple : *@MrBenOfficiel*).  
-   *Pourquoi cette signature est capitale ?* Elle protège vos feuilletons contre le vol de contenu et permet aux milliers de spectateurs qui découvrent votre vidéo dans leur fil d'actualité d'identifier votre chaîne pour s'abonner immédiatement.
-4. **Exporter votre feuilleton final :** Assurez-vous que le format d'exportation est bien réglé sur le **format vertical 9:16** et sélectionnez la résolution **1080p**. En moins d'une minute, votre vidéo complète est prête pour la publication !`,
-            checklist: [
-              "Le format est bien verrouillé sur 9:16 vertical sur Google Flow",
-              "La photo est bien rattachée dans le champ avant de coller le prompt",
-              "Tous les clips de l'épisode sont téléchargés dans la galerie",
-              "Les séquences sont assemblées avec votre signature de chaîne sur CapCut ou YouCut"
+[[APPS:capcut,youcut|Choisissez votre application de montage gratuite]]`,
+            visualStepsTitle: "Parcours illustré sur Google Flow",
+            visualSteps: [
+              {
+                title: "Créer votre espace de travail",
+                image: "/images/formation/google-flow/01-accueil-nouveau-projet.png",
+                badges: ["flow.google", "+ Nouveau projet"],
+                desc: "Rendez-vous sur `flow.google` avec votre compte Google puis appuyez sur le bouton **+ Nouveau projet**."
+              },
+              {
+                title: "Découvrir le canevas vierge",
+                image: "/images/formation/google-flow/02-espace-projet-vierge.png",
+                badges: ["Espace de travail"],
+                desc: "Vous arrivez sur votre plan de travail vierge. C'est ici que vos photos et vos clips vidéo générés s'afficheront."
+              },
+              {
+                title: "Configurer Vidéo + Format 9:16 + Veo 3.1 - Lite",
+                image: "/images/formation/google-flow/03-configuration-video-9-16.png",
+                badges: ["Vidéo", "9:16", "Veo 3.1 - Lite (8s • 10 crédits)"],
+                desc: "Ouvrez le panneau de réglages en bas et activez impérativement ces 3 options : **Vidéo** (au lieu d'Image), format vertical **9:16** et modèle **Veo 3.1 - Lite**.",
+                hint: "Vérifiez toujours ces 3 réglages avant de lancer afin de ne pas gaspiller de crédits sur le mauvais format."
+              },
+              {
+                title: "Ouvrir le menu d'importation",
+                image: "/images/formation/google-flow/04-menu-importer-image.png",
+                badges: ["Icône +", "Importer"],
+                desc: "En haut de l'écran, appuyez sur l'icône **+**, puis sélectionnez **Importer**."
+              },
+              {
+                title: "Téléverser votre photo 9:16 depuis la galerie",
+                image: "/images/formation/google-flow/05-chargement-image-galerie.png",
+                badges: ["Galerie mobile", "Chargement 100 %"],
+                desc: "Sélectionnez votre image verticale 9:16 dans la galerie de votre téléphone et attendez que le chargement atteigne 100 %."
+              },
+              {
+                title: "Vérifier la photo sur le canevas",
+                image: "/images/formation/google-flow/06-image-prete-canevas.png",
+                badges: ["Photo chargée"],
+                desc: "Votre photo source apparaît désormais sous forme de vignette directement sur votre espace de travail."
+              },
+              {
+                title: "Attacher l'image, coller le prompt et générer",
+                image: "/images/formation/google-flow/07-coller-prompt-generer.png",
+                badges: ["Photo attachée", "Coller le prompt", "Flèche ➔"],
+                desc: "Touchez votre image pour l'accrocher dans la barre inférieure (petite vignette avec une croix), collez votre prompt anglais issu de Gemini, puis appuyez sur la **flèche d'envoi (➔)**."
+              },
+              {
+                title: "Réceptionner votre clip généré",
+                image: "/images/formation/google-flow/08-video-generee-canevas.png",
+                badges: ["Bouton Play ▶"],
+                desc: "Après quelques instants de calcul, votre clip vidéo animé apparaît à côté de l'image source avec l'icône **Play (▶)**."
+              },
+              {
+                title: "Contrôler le mouvement et le son en plein écran",
+                image: "/images/formation/google-flow/09-lecteur-video-plein-ecran.png",
+                badges: ["Plein écran", "Vérification audio"],
+                desc: "Ouvrez la vidéo en plein écran et lancez la lecture pour vérifier que les expressions, les mouvements et la voix parlée sont propres sur toute la durée des 8 secondes."
+              },
+              {
+                title: "Télécharger la vidéo MP4 sur votre téléphone",
+                image: "/images/formation/google-flow/10-telecharger-video-mp4.png",
+                badges: ["Menu ⋮", "Télécharger la vidéo"],
+                desc: "Touchez l'icône d'options en haut à droite du lecteur puis choisissez **Télécharger la vidéo**. Votre fichier MP4 est immédiatement enregistré dans votre galerie."
+              }
             ],
-            tip: "Une signature propre et discrète dans un coin supérieur valorise votre travail sans jamais gêner la lecture de la vidéo."
+            actionSummary: "Générez vos **3 premiers clips de 8 secondes** sur Google Flow, téléchargez-les en MP4 puis assemblez-les sur **CapCut** ou **YouCut** avec votre signature de chaîne en `9:16 — 1080p`.",
+            checklist: [
+              "Google Flow bien réglé sur Vidéo, format 9:16 et Veo 3.1 - Lite",
+              "Photo source bien rattachée dans la barre du bas avant d'envoyer le prompt",
+              "Tous les clips MP4 de votre épisode sont vérifiés et enregistrés",
+              "Assemblage final exporté en 9:16 (1080p) avec votre signature discrète en haut"
+            ],
+            tip: "Placez toujours votre signature de chaîne dans un coin supérieur : le bas de l'écran est souvent recouvert par la description et les boutons sur TikTok et Reels."
           }
         ]
       },
@@ -938,83 +972,63 @@ Tout se fait directement sur votre smartphone grâce à deux applications gratui
             title: "3.1 Le Rythme Quotidien, les Hashtags Stratégiques & Le Tremplin Storytelling",
             heroImage: "/images/formation/lessons/video_etape3_croissance_reseaux.jpg",
             type: "step",
-            content: `### La méthode pour faire décoller vos vidéos et bâtir un empire d'abonnés
+            content: `### La méthode pour propulser vos vidéos et bâtir une audience solide
 
-Même la vidéo la plus spectaculaire au monde passera inaperçue si elle est publiée sans méthode. Pour que les algorithmes de TikTok, Facebook Reels et Instagram Shorts propulsent vos créations auprès de centaines de milliers de spectateurs, vous devez adopter une rigueur quotidienne et maîtriser les leviers invisibles de la viralité.
-
-La réussite sur les réseaux ne doit rien au hasard : elle repose sur la régularité, le choix du moment idéal et l'optimisation minutieuse de vos descriptions.
+Même la vidéo la plus réussie passera inaperçue si elle est publiée sans méthode. Pour que les algorithmes de **TikTok, Facebook Reels et YouTube Shorts** mettent vos créations en avant auprès de centaines de milliers de spectateurs, vous devez combiner **régularité, bons horaires et descriptions propres**.
 
 ---
 
-#### 1. Le Rythme Indispensable : Au Minimum Une Vidéo par Jour
+#### 1. Le rythme indispensable : au minimum 1 vidéo par jour
 
-Ne laissez jamais votre chaîne s'endormir. Pour installer durablement votre univers dans l'esprit des gens et stimuler en continu les robots de recommandation :
+Ne laissez jamais votre chaîne s'endormir. Publier **au moins une vidéo chaque jour** envoie un signal clair à l'algorithme prouvant que votre compte est sérieux et dynamique. Mieux vaut tenir **1 vidéo par jour tous les jours** que d'en publier 3 en un week-end puis de disparaître pendant une semaine.
 
-* **Publiez au minimum une vidéo par jour** : C'est le seuil fondamental. Chaque jour où vous publiez au moins une création, vous envoyez un signal fort à l'algorithme prouvant que votre compte est dynamique et digne d'être mis en avant.
-* **La constance forge l'empire** : Une présence quotidienne ininterrompue habitue votre audience à guetter votre prochain contenu. C'est ainsi que de simples spectateurs de passage se métamorphosent en une communauté d'abonnés fidèles et passionnés.
-* **La règle d'or** : La régularité bat toujours le talent isolé. Mieux vaut publier au minimum une belle vidéo chaque jour que d'en poster trois en un week-end puis disparaître. La persévérance quotidienne est le secret numéro un des créateurs qui réussissent.
+#### 2. Les 2 créneaux horaires d'or
 
----
+Pour maximiser vos chances dès la mise en ligne, privilégiez l'une de ces deux plages horaires :
 
-#### 2. Les 2 Créneaux d'Or Stratégiques
+* **Le créneau de la journée (\`08h00 à 13h00\`)** : temps fort du réveil, des trajets et de la pause de midi ; l'algorithme dispose ensuite de toute la journée pour diffuser votre vidéo jusqu'au pic du soir.
+* **Le grand pic du soir (\`20h00 à 22h00\`)** : les spectateurs sont posés et détendus chez eux, disponibles pour regarder des feuilletons jusqu'au bout, commenter et s'abonner.
 
-Pour que votre vidéo quotidienne bénéficie de la plus grande visibilité, choisissez en priorité l'une des deux fenêtres d'attention maximale de la journée :
+#### 3. L'art des 4 à 5 hashtags ciblés sous votre description
 
-* **Le Créneau de la Journée : De 08h00 à 13h00**
-  * C'est le temps fort du réveil, des trajets et de la pause de midi, où tout le monde cherche une dose d'inspiration et d'évasion sur son smartphone.
-  * L'algorithme dispose de toute la journée devant lui pour analyser les premières rétentions et faire grimper votre vidéo jusqu'au pic du soir.
-* **Le Grand Pic du Soir : De 20h00 à 22h00**
-  * C'est l'heure reine du divertissement à domicile. Les gens sont posés, détendus et disponibles pour savourer des feuilletons captivants sans être pressés.
-  * L'engagement émotionnel est au zénith : c'est le moment où les partages, les débats en commentaires et les abonnements explosent.
+Sous votre description, **les hashtags servent de boussole à l'algorithme** pour comprendre exactement à quel public présenter votre vidéo. Mais évitez le piège classique de coller 20 à 30 hashtags dans tous les sens : cela brouille la plateforme. Limitez-vous toujours à **4 ou 5 hashtags précis** :
 
----
+1. **Votre hashtag signature** *(ex : \`#NomDeVotreChaine\`)* pour relier tous vos épisodes entre eux.
+2. **Un ou deux hashtags d'émotion et de thème** *(ex : \`#HistoireVraie\`, \`#Suspense\`, \`#Drame\`)*.
+3. **Un hashtag de niche technologique** *(ex : \`#AnimationIA\` ou \`#VideoIA\`)* très recherché actuellement.
+4. **Un hashtag de découverte** *(ex : \`#PourToi\` ou \`#ReelsViral\`)* pour favoriser la diffusion globale.
 
-#### 3. L'Art des Hashtags sous la Description : La Boussole de l'Algorithme
+#### 4. La règle des 3 secondes et des 15 premières minutes
 
-Sous la description de votre vidéo, **les hashtags sont d'une importance capitale**. Trop de débutants les négligent ou mettent n'importe quoi. Les hashtags ne sont pas de simples mots : c'est la boussole qui guide l'algorithme pour catégoriser votre contenu et le présenter à la bonne audience.
+* **Les 3 premières secondes** : aucune introduction lente ni logo immobile au début ! Entrez immédiatement dans le vif de l'émotion ou d'une réplique forte afin de garder le spectateur jusqu'à la fin (*watch time*).
+* **Les 15 premières minutes** : juste après la mise en ligne, répondez avec chaleur aux premiers commentaires. Cela relance les notifications et indique aux algorithmes que votre vidéo suscite un vif intérêt.
 
-* **Pourquoi sous la description ?** Dès la mise en ligne, les intelligences artificielles de TikTok, Facebook et Instagram analysent le texte de votre description et vos hashtags pour identifier le thème exact de votre feuilleton et le distribuer directement aux utilisateurs qui consomment déjà ce genre d'histoires.
-* **La structure gagnante des 4 à 5 hashtags stratégiques** :
-  1. **Le Hashtag Signature de votre chaîne** *(ex : #NomDeVotreChaine, #NomDeVotreSérie)* : Indispensable pour relier tous vos épisodes entre eux et permettre aux abonnés de regarder toute votre saga en un clic.
-  2. **Le Hashtag de Thématique & d'Émotion** *(ex : #HistoireVraie, #Suspense, #Drame, #Amour, #Morale)* : Permet de cibler l'émotion dominante de votre scène.
-  3. **Le Hashtag Créatif & Technologique** *(ex : #AnimationIA, #VideoIA, #AIAnimation)* : Positionne votre contenu sur la tendance ultra-porteuse de l'IA.
-  4. **Le Hashtag de Visibilité & Tendance** *(ex : #PourToi, #FYP, #ReelsViral)* : Déclenche l'affichage dans les flux de découvertes globales.
-* **Le piège à fuir** : Ne collez jamais 20 à 30 hashtags pêle-mêle. Cela brouille l'algorithme qui ne sait plus à qui recommander votre vidéo. 4 à 5 hashtags ciblés et précis sous votre description sont infiniment plus puissants !
+#### 5. Alternez deux formats vidéo complémentaires
 
----
+* **L'Épisode Feuilleton (20 à 45 secondes)** : une vraie scène dramatique qui se termine sur un *cliffhanger* pour inciter à s'abonner.
+* **La Pépite Courte (10 à 15 secondes)** : une action rapide ou une réplique qui claque pour déclencher facilement de nombreux commentaires et partages.
 
-#### 4. Les 15 Premières Minutes : Allumer la Flamme Algorithmique
+Retrouvez ci-dessous votre tableau de bord récapitulatif avec **la formule de hashtags prête à copier** :
 
-Pourquoi les premières minutes décident-elles du destin d'une vidéo ? Dès la publication, la plateforme scrute la moindre seconde :
-
-* **L'énergie des 15 premières minutes** : Dès la mise en ligne, plongez dans vos commentaires. Répondez avec humanité et chaleur aux premières réactions. Chaque réponse génère une notification, ramène l'abonné sur votre vidéo et envoie une alerte immédiate aux robots de diffusion : *ce contenu passionne les foules*.
-* **Le magnétisme des 3 premières secondes** : Pas d'introduction molle ni de logo statique. Plongez d'emblée au cœur de l'action ou d'un regard percutant. Si vous gagnez ces 3 secondes, vous gagnez la rétention complète (*watch time*), la clé suprême pour propulser votre vidéo à l'échelle virale.
+[[DIAGRAM:video-growth-kit]]
 
 ---
 
-#### 5. Deux Formats Complémentaires qui Font Vibrer l'Audience
+#### Pour aller plus loin : La Bande Dessinée & le Storytelling
 
-Pour maintenir une flamme vive et une curiosité insatiable, variez la cadence de vos vidéos :
-
-* **L'Épisode Feuilleton (20 à 45 secondes)** : Scénarisé avec intensité narrative. Chaque réplique compte, l'émotion monte, et la scène se verrouille sur un suspense haletant (*cliffhanger*) qui pousse immédiatement à s'abonner pour voir la suite.
-* **La Pépite Courte & Percutante (10 à 15 secondes)** : Action vive, réplique qui claque ou dilemme amusant pour déclencher des discussions spontanées en commentaires et garder votre page au sommet des recommandations.
-
----
-
-#### 6. Pour aller plus loin : La Bande Dessinée & le Storytelling
-
-Une belle vidéo attire l'œil, mais c'est avant tout une histoire forte et des dialogues percutants qui fidélisent votre public. Si vous souhaitez apprendre à imaginer des scénarios captivants et créer vos propres planches illustrées, découvrez la formation complète ci-dessous :`,
+Une belle vidéo attire immédiatement l'attention, mais ce sont **des scénarios solides, le ralenti narratif et la cohérence parfaite de vos personnages** qui créent une véritable communauté passionnée sur le long terme. Si vous souhaitez maîtriser toute la méthode complète du storytelling et des bandes dessinées illustrées, découvrez la Formation 1 ci-dessous :`,
             promoButton: {
               text: "Découvrir la Formation BD",
               bookId: "livre-bd-storytelling"
             },
+            actionSummary: "Publiez votre **première vidéo 9:16** dès le prochain créneau d'or (`08h–13h` ou `20h–22h`) accompagnée de vos 4 à 5 hashtags ciblés, puis restez disponible 15 minutes pour répondre aux premiers commentaires.",
             checklist: [
-              "Publier au minimum une vidéo par jour pour maintenir l'algorithme en éveil",
-              "Positionner sa vidéo sur l'un des deux créneaux d'or (08h-13h ou 20h-22h)",
-              "Insérer sous la description 4 à 5 hashtags ciblés (signature, émotion, IA, viralité)",
-              "Activer l'algorithme dans les 15 premières minutes en répondant aux premiers commentaires"
+              "Publier au minimum 1 vidéo par jour sans casser votre régularité",
+              "Choisir l'un des 2 créneaux horaires d'or (08h–13h ou 20h–22h)",
+              "Placer sous la description exactement 4 à 5 hashtags ciblés (jamais 20+)",
+              "Captiver dès les 3 premières secondes et répondre aux commentaires pendant 15 minutes"
             ],
-            tip: "La constance et la précision sont les clés de l'empire : au minimum une vidéo par jour accompagnée de hashtags bien choisis sous votre description installe durablement votre contenu parmi les recommandations de l'algorithme."
+            tip: "La constance et la précision bâtissent les plus grandes pages : une vidéo quotidienne publiée aux bonnes heures avec des hashtags propres finit toujours par décoller."
           }
         ]
       }

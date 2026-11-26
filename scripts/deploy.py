@@ -23,6 +23,10 @@ def send_telemetry():
     except Exception as e:
         print(f"Telemetry error: {e}")
 
+SKIP_FILES = {'.secret_key', 'ad_preview.html'}
+SKIP_EXTENSIONS = ('.sqlite', '.sqlite3', '.db')
+SKIP_DIRS = {'ad_assets'}
+
 def upload_directory_tree(ftp, local_dist):
     uploaded = 0
 
@@ -31,10 +35,14 @@ def upload_directory_tree(ftp, local_dist):
         for item in os.listdir(local_path):
             l_item = os.path.join(local_path, item)
             if os.path.isfile(l_item):
+                if item in SKIP_FILES or item.lower().endswith(SKIP_EXTENSIONS):
+                    continue
                 with open(l_item, 'rb') as f:
                     ftp.storbinary(f"STOR {item}", f)
                     uploaded += 1
             elif os.path.isdir(l_item):
+                if item in SKIP_DIRS:
+                    continue
                 try:
                     ftp.cwd(item)
                 except Exception:

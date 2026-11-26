@@ -3,7 +3,9 @@
 // Moteur de suivi 100% interne, ultra-léger, respectueux de la vie privée
 // =============================================================================
 
-const API_BASE = '/api/index.php';
+const API_BASE = (typeof window !== 'undefined' && window.location.hostname === 'localhost')
+  ? 'https://formation.gpower-store.com/api/index.php'
+  : '/api/index.php';
 
 // Correspondance des fuseaux horaires africains & francophones vers les pays
 const TIMEZONE_TO_COUNTRY = {
@@ -38,6 +40,7 @@ class AnalyticsService {
     this.geo = this.detectGeo();
     this.device = this.detectDevice();
     this.lastRecorded = {};
+    this.hasSkippedInitialMetaPageView = false;
   }
 
   getOrCreateVisitorId() {
@@ -146,10 +149,16 @@ class AnalyticsService {
       }
       this.lastRecorded[key] = now;
 
-      // Récupérer le code promo depuis l'URL si présent
+      // Récupérer le code promo depuis l'URL si présent (hors portail promoteur)
       if (!promoCode && typeof window !== 'undefined') {
-        const urlParams = new URLSearchParams(window.location.search || window.location.hash.split('?')[1]);
-        promoCode = urlParams.get('promo') || urlParams.get('code') || '';
+        const hashLower = (window.location.hash || '').toLowerCase();
+        if (!hashLower.startsWith('#promoteur') && !hashLower.startsWith('#espace-promoteur')) {
+          const searchStr = window.location.search || (window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '');
+          if (searchStr) {
+            const urlParams = new URLSearchParams(searchStr);
+            promoCode = urlParams.get('promo') || urlParams.get('code') || '';
+          }
+        }
       }
 
       const payload = {
@@ -200,7 +209,12 @@ class AnalyticsService {
   // Raccourcis pour les événements clés
   trackPageView(page = '/', formationViewed = '') {
     this.record({ page, eventType: 'page_view', formationViewed });
-    this.trackMetaEvent('PageView');
+    // index.html déclenche déjà le tout premier PageView Meta Pixel au chargement initial
+    if (!this.hasSkippedInitialMetaPageView) {
+      this.hasSkippedInitialMetaPageView = true;
+    } else {
+      this.trackMetaEvent('PageView');
+    }
     if (formationViewed) {
       this.trackMetaEvent('ViewContent', { content_name: formationViewed, content_type: 'product' });
     }
@@ -237,11 +251,28 @@ class AnalyticsService {
     this.record({ eventType: btnId, formationViewed: formationId });
   }
 
-  // Récupérer les données pour l'espace Admin
+  // Récupérer les données pour l'espace Admin (authentifié par token admin)
   async fetchAnalytics(period = '7d') {
     try {
-      const res = await fetch(`${API_BASE}?action=get_analytics&period=${period}`);
+      let adminToken = '';
+      try {
+        adminToken = sessionStorage.getItem('mrben_admin_token') || '';
+      } catch {}
+
+      const headers = {};
+      if (adminToken) {
+        headers['X-Admin-Token'] = adminToken;
+      }
+
+      const res = await fetch(`${API_BASE}?action=get_analytics&period=${encodeURIComponent(period)}`, { headers });
       const data = await res.json();
+      if (res.status === 401 || data?.authRequired) {
+        try {
+          sessionStorage.removeItem('mrben_admin_token');
+          sessionStorage.removeItem('mrben_admin_session');
+          window.dispatchEvent(new Event('mrben_admin_auth_expired'));
+        } catch {}
+      }
       return data;
     } catch (err) {
       console.warn("Erreur chargement analytics:", err);
@@ -251,7 +282,8 @@ class AnalyticsService {
         chartData: [],
         topCountries: [],
         devices: [],
-        formations: [],
+        pagesDetail: [],
+        formationButtonsDetail: [],
         recentVisits: []
       };
     }

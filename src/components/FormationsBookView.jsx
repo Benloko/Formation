@@ -36,9 +36,17 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
   const [mobileActiveTab, setMobileActiveTab] = useState('bd'); // 'bd' | 'video'
   const [prices, setPrices] = useState(() => storageService.getFormationPrices());
   const [originalPrices, setOriginalPrices] = useState(() => storageService.getFormationOriginalPrices());
+  const [, setCurrentCountry] = useState(() => currencyService.getCurrentCountry());
   const [lightbox, setLightbox] = useState(null); // null | { type: 'bd' | 'video', index: number }
   const [teaserBdIndex, setTeaserBdIndex] = useState(0);
   const teaserVideoRef = React.useRef(null);
+
+  const handleKeyActivate = (fn) => (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      fn();
+    }
+  };
 
   // Mettre en pause la vidéo d'aperçu d'arrière-plan quand la lightbox est ouverte
   useEffect(() => {
@@ -59,47 +67,26 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
     return () => clearInterval(timer);
   }, []);
 
-  const getUrlReductionPct = () => {
+  const resolveLocalPromo = () => {
     try {
-      if (typeof window === 'undefined') return 20;
-      let pct = null;
-      if (window.location.search) {
-        pct = new URLSearchParams(window.location.search).get('pct');
-      }
-      if (!pct && window.location.hash && window.location.hash.includes('pct=')) {
-        const queryStr = window.location.hash.includes('?') 
-          ? window.location.hash.split('?')[1] 
-          : window.location.hash.replace('#', '');
-        pct = new URLSearchParams(queryStr).get('pct');
-      }
-      return pct ? Math.max(1, Math.min(90, parseInt(pct, 10) || 20)) : 20;
+      const code = storageService.getPendingPromoCode() || storageService.detectAndSavePromoFromUrl();
+      if (!code) return null;
+      const promoter = storageService.getPromoterByCode(code);
+      if (!promoter || promoter.status === 'BLOQUÉ') return null;
+      return {
+        code: promoter.codePromo || code,
+        reductionPct: promoter.reductionPct || 20,
+        targetBookId: promoter.targetBookId || 'all'
+      };
     } catch {
-      return 20;
+      return null;
     }
   };
 
-  const [activePromo, setActivePromo] = useState(() => {
-    if (propActivePromo) return propActivePromo;
-    try {
-      const code = storageService.getPendingPromoCode() || storageService.detectAndSavePromoFromUrl();
-      if (code) {
-        const promoter = storageService.getPromoterByCode(code);
-        if (promoter?.status === 'BLOQUÉ') return null;
-        const pct = (promoter && promoter.reductionPct) ? promoter.reductionPct : getUrlReductionPct();
-        return {
-          code: promoter?.codePromo || code,
-          reductionPct: pct,
-          targetBookId: promoter?.targetBookId || 'all'
-        };
-      }
-    } catch {}
-    return null;
-  });
+  const [activePromo, setActivePromo] = useState(() => propActivePromo || resolveLocalPromo());
 
   useEffect(() => {
-    if (propActivePromo) {
-      setActivePromo(propActivePromo);
-    }
+    setActivePromo(propActivePromo || resolveLocalPromo());
   }, [propActivePromo]);
 
   useEffect(() => {
@@ -110,49 +97,31 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
     const updateCurrency = (e) => {
       setCurrentCountry(e.detail || currencyService.getCurrentCountry());
     };
-
-    const updatePromo = (e) => {
-      try {
-        const eventDetail = e?.detail;
-        const code = eventDetail?.code || storageService.getPendingPromoCode() || storageService.detectAndSavePromoFromUrl();
-        if (code) {
-          const promoter = storageService.getPromoterByCode(code);
-          if (promoter?.status === 'BLOQUÉ') {
-            setActivePromo(null);
-            return;
-          }
-          const pct = eventDetail?.pct || ((promoter && promoter.reductionPct) ? promoter.reductionPct : getUrlReductionPct());
-          setActivePromo({
-            code: promoter?.codePromo || code,
-            reductionPct: pct,
-            targetBookId: promoter?.targetBookId || 'all'
-          });
-          return;
-        }
-        setActivePromo(null);
-      } catch {
-        setActivePromo(null);
-      }
+    const updatePromo = () => {
+      setActivePromo(resolveLocalPromo());
     };
-
     const onPromoCleared = () => {
       setActivePromo(null);
+    };
+    const handleStorageSync = () => {
+      setPrices(storageService.getFormationPrices());
+      setOriginalPrices(storageService.getFormationOriginalPrices());
+      updatePromo();
     };
 
     window.addEventListener('mrben_price_changed', updatePrices);
     window.addEventListener('mrben_currency_changed', updateCurrency);
     window.addEventListener('mrben_promo_detected', updatePromo);
     window.addEventListener('mrben_promo_cleared', onPromoCleared);
-    window.addEventListener('storage', () => {
-      setPrices(storageService.getFormationPrices());
-      setOriginalPrices(storageService.getFormationOriginalPrices());
-      updatePromo();
-    });
+    window.addEventListener('mrben_cloud_synced', handleStorageSync);
+    window.addEventListener('storage', handleStorageSync);
     return () => {
       window.removeEventListener('mrben_price_changed', updatePrices);
       window.removeEventListener('mrben_currency_changed', updateCurrency);
       window.removeEventListener('mrben_promo_detected', updatePromo);
       window.removeEventListener('mrben_promo_cleared', onPromoCleared);
+      window.removeEventListener('mrben_cloud_synced', handleStorageSync);
+      window.removeEventListener('storage', handleStorageSync);
     };
   }, []);
 
@@ -286,6 +255,7 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
                 <div 
                   className={`book-price-badge-animated ${isBDUnlocked ? 'is-unlocked' : ''}`}
                   onClick={() => onUnlockBook({ ...bookBD, price: isBDUnlocked ? baseBdPrice : finalBdPrice, originalPrice: origBdPrice })}
+                  onKeyDown={handleKeyActivate(() => onUnlockBook({ ...bookBD, price: isBDUnlocked ? baseBdPrice : finalBdPrice, originalPrice: origBdPrice }))}
                   role="button"
                   tabIndex={0}
                   style={{ cursor: 'pointer' }}
@@ -334,6 +304,10 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
                   analyticsService.trackButtonClick('teaser_card_click_bd', 'livre-bd-storytelling', '#formations');
                   setLightbox({ type: 'bd', index: teaserBdIndex });
                 }}
+                onKeyDown={handleKeyActivate(() => {
+                  analyticsService.trackButtonClick('teaser_card_click_bd', 'livre-bd-storytelling', '#formations');
+                  setLightbox({ type: 'bd', index: teaserBdIndex });
+                })}
                 role="button"
                 tabIndex={0}
                 title="Cliquer pour regarder en grand format"
@@ -534,6 +508,7 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
                 <div 
                   className={`book-price-badge-animated video-badge-animated ${isVideoUnlocked ? 'is-unlocked' : ''}`}
                   onClick={() => onUnlockBook({ ...bookVideo, price: isVideoUnlocked ? baseVideoPrice : finalVideoPrice, originalPrice: origVideoPrice })}
+                  onKeyDown={handleKeyActivate(() => onUnlockBook({ ...bookVideo, price: isVideoUnlocked ? baseVideoPrice : finalVideoPrice, originalPrice: origVideoPrice }))}
                   role="button"
                   tabIndex={0}
                   style={{ cursor: 'pointer' }}
@@ -582,6 +557,10 @@ export function FormationsBookView({ onClose, onUnlockBook, onGoToServices, acti
                   analyticsService.trackButtonClick('teaser_card_click_video', 'livre-videos-ia', '#formations');
                   setLightbox({ type: 'video', index: 0 });
                 }}
+                onKeyDown={handleKeyActivate(() => {
+                  analyticsService.trackButtonClick('teaser_card_click_video', 'livre-videos-ia', '#formations');
+                  setLightbox({ type: 'video', index: 0 });
+                })}
                 role="button"
                 tabIndex={0}
                 title="Cliquer pour regarder l'extrait vidéo"

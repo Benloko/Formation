@@ -55,10 +55,11 @@
             if (window.opener) {
               window.opener.postMessage({
                 type: 'GOOGLE_AUTH_SUCCESS',
+                accessToken: accessToken,
                 email: userData.email,
                 name: userData.name || userData.email.split('@')[0],
                 picture: userData.picture
-              }, '*');
+              }, window.location.origin);
               window.close();
             }
           })

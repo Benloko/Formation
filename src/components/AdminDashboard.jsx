@@ -55,17 +55,12 @@ import {
 } from 'lucide-react';
 import { storageService } from '../services/storageService';
 import { analyticsService } from '../services/analyticsService';
+import { copyToClipboard } from '../utils/clipboard';
 import './AdminDashboard.css';
 
 export function AdminDashboard({ onClose }) {
-  // Session persistée
-  const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    try {
-      return sessionStorage.getItem('mrben_admin_session') === 'active';
-    } catch {
-      return false;
-    }
-  });
+  // Session authentifiée par token signé serveur
+  const [isAuthenticated, setIsAuthenticated] = useState(() => storageService.hasAdminToken());
 
   const [pinCode, setPinCode] = useState('');
   const [pinError, setPinError] = useState('');
@@ -185,8 +180,17 @@ export function AdminDashboard({ onClose }) {
   };
 
   useEffect(() => {
+    const handleAuthExpired = () => {
+      setIsAuthenticated(false);
+      setPinError("Votre session administrateur a expiré. Veuillez vous reconnecter.");
+    };
+    window.addEventListener('mrben_admin_auth_expired', handleAuthExpired);
+    return () => window.removeEventListener('mrben_admin_auth_expired', handleAuthExpired);
+  }, []);
+
+  useEffect(() => {
     if (isAuthenticated) {
-      refreshData();
+      refreshData(false);
     }
   }, [isAuthenticated]);
 
@@ -196,7 +200,7 @@ export function AdminDashboard({ onClose }) {
     }
   }, [isAuthenticated, analyticsPeriod]);
 
-  const refreshData = async () => {
+  const refreshData = async (includeAnalytics = true) => {
     setIsRefreshing(true);
     await storageService.initCloudSync();
     setOrders(storageService.getAllOrders());
@@ -209,15 +213,17 @@ export function AdminDashboard({ onClose }) {
     setPriceInputs(currentPrices);
     setFormationOriginalPrices(currentOriginalPrices);
     setOriginalPriceInputs(currentOriginalPrices);
-    await loadAnalytics(analyticsPeriod);
+    if (includeAnalytics) {
+      await loadAnalytics(analyticsPeriod);
+    }
     setTimeout(() => setIsRefreshing(false), 300);
   };
 
-  const handleCreatePromoter = (e) => {
+  const handleCreatePromoter = async (e) => {
     e.preventDefault();
     setPromoterError('');
 
-    const res = storageService.createPromoter({
+    const res = await storageService.createPromoter({
       nom: promoterForm.nom,
       prenom: promoterForm.prenom,
       codePromo: promoterForm.codePromo,
@@ -238,7 +244,7 @@ export function AdminDashboard({ onClose }) {
         commissionPct: '50',
         whatsapp: ''
       });
-      refreshData();
+      await refreshData(false);
     } else {
       setPromoterError(res.message || "Erreur lors de la création du promoteur.");
     }
@@ -280,7 +286,7 @@ export function AdminDashboard({ onClose }) {
 
       if (res.success) {
         setEditPromoterSuccess("Code promo et pourcentages modifiés avec succès !");
-        refreshData();
+        await refreshData(false);
         setTimeout(() => {
           setIsEditPromoModalOpen(false);
           setEditPromoterSuccess('');
@@ -295,15 +301,15 @@ export function AdminDashboard({ onClose }) {
     }
   };
 
-  const handleTogglePromoterStatus = (promoterId) => {
-    storageService.togglePromoterStatus(promoterId);
-    refreshData();
+  const handleTogglePromoterStatus = async (promoterId) => {
+    await storageService.togglePromoterStatus(promoterId);
+    await refreshData(false);
   };
 
-  const handleDeletePromoter = (promoterId, promoCode) => {
+  const handleDeletePromoter = async (promoterId, promoCode) => {
     if (window.confirm(`Supprimer définitivement le promoteur avec le code ${promoCode} ?\n\nCette action est irréversible.`)) {
-      storageService.deletePromoter(promoterId);
-      refreshData();
+      await storageService.deletePromoter(promoterId);
+      await refreshData(false);
     }
   };
 
@@ -327,7 +333,7 @@ export function AdminDashboard({ onClose }) {
           ? `Nouveau mot de passe enregistré pour ${p.prenom} !`
           : `Compte remis à zéro ! ${p.prenom} pourra définir son mot de passe directement à sa prochaine connexion.`
       );
-      refreshData();
+      await refreshData(false);
     } else {
       alert(`Erreur : ${res.error || "Impossible de réinitialiser le mot de passe."}`);
     }
@@ -357,17 +363,17 @@ export function AdminDashboard({ onClose }) {
     return val;
   };
 
-  const handleCopyPromoterPortalLink = (promoterItem) => {
+  const handleCopyPromoterPortalLink = async (promoterItem) => {
     const portalUrl = `${window.location.origin}/#promoteur?code=${promoterItem.codePromo}`;
-    navigator.clipboard.writeText(portalUrl);
+    await copyToClipboard(portalUrl);
     setCopiedLinkPromoter(promoterItem.id);
     setTimeout(() => setCopiedLinkPromoter(null), 2000);
   };
 
-  const handleCopyPromoterInvitation = (promoterItem) => {
+  const handleCopyPromoterInvitation = async (promoterItem) => {
     const portalUrl = `${window.location.origin}/#promoteur?code=${promoterItem.codePromo}`;
     const text = `Bonjour ${promoterItem.prenom} !\n\nVoici votre accès partenaire officiel pour recommander les formations de Mr Ben :\n\n🎁 Votre Code Promo : *${promoterItem.codePromo}*\n👉 Réduction pour vos contacts : -${promoterItem.reductionPct}%\n💰 Votre commission : ${promoterItem.commissionPct}% sur chaque vente !\n\n🔗 Accédez à votre Espace Partenaire privé pour suivre vos ventes et vos gains en direct :\n${portalUrl}\n\n(Lors de votre première visite, vous créerez votre mot de passe personnel pour sécuriser votre espace).`;
-    navigator.clipboard.writeText(text);
+    await copyToClipboard(text);
     setWhatsappCopied(true);
     setTimeout(() => setWhatsappCopied(false), 2200);
   };
@@ -388,7 +394,7 @@ export function AdminDashboard({ onClose }) {
     setPriceSuccessMsg('');
   };
 
-  const handleSavePrices = (e) => {
+  const handleSavePrices = async (e) => {
     if (e) e.preventDefault();
     const cleanBD = Math.max(0, parseInt(priceInputs['livre-bd-storytelling'], 10) || 0);
     const cleanVideo = Math.max(0, parseInt(priceInputs['livre-videos-ia'], 10) || 0);
@@ -396,7 +402,7 @@ export function AdminDashboard({ onClose }) {
     const cleanOrigBD = Math.max(cleanBD, parseInt(originalPriceInputs['livre-bd-storytelling'], 10) || cleanBD * 2);
     const cleanOrigVideo = Math.max(cleanVideo, parseInt(originalPriceInputs['livre-videos-ia'], 10) || cleanVideo * 2);
 
-    const updated = storageService.setFormationPrices(
+    const updated = await storageService.setFormationPrices(
       {
         'livre-bd-storytelling': cleanBD,
         'livre-videos-ia': cleanVideo
@@ -407,6 +413,11 @@ export function AdminDashboard({ onClose }) {
       }
     );
 
+    if (updated?.success === false) {
+      alert(updated.message || "Erreur lors de l'enregistrement des prix.");
+      return;
+    }
+
     setFormationPrices(updated.prices);
     setPriceInputs(updated.prices);
     setFormationOriginalPrices(updated.originalPrices);
@@ -415,9 +426,13 @@ export function AdminDashboard({ onClose }) {
     setTimeout(() => setPriceSuccessMsg(''), 5000);
   };
 
-  const handleResetPrices = () => {
+  const handleResetPrices = async () => {
     if (window.confirm("Rétablir les tarifs par défaut ?\n\n• BD & Storytelling : 2 500 FCFA (Barré : 5 000 FCFA)\n• Vidéos IA : 3 100 FCFA (Barré : 6 000 FCFA)")) {
-      const reset = storageService.resetFormationPrices();
+      const reset = await storageService.resetFormationPrices();
+      if (reset?.success === false) {
+        alert(reset.message || "Erreur lors de la réinitialisation des prix.");
+        return;
+      }
       setFormationPrices(reset.prices);
       setPriceInputs(reset.prices);
       setFormationOriginalPrices(reset.originalPrices);
@@ -426,12 +441,6 @@ export function AdminDashboard({ onClose }) {
       setTimeout(() => setPriceSuccessMsg(''), 4000);
     }
   };
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      refreshData();
-    }
-  }, [isAuthenticated]);
 
   const getPasswordStrength = (pwd) => {
     if (!pwd) return { level: 0, label: '', color: '' };
@@ -513,83 +522,89 @@ export function AdminDashboard({ onClose }) {
   };
 
   const handleLogout = () => {
-    try {
-      sessionStorage.removeItem('mrben_admin_session');
-    } catch {}
+    storageService.adminLogout();
     setIsAuthenticated(false);
     setPinCode('');
   };
 
-  const handleCreateFreeCode = (e) => {
+  const handleCreateFreeCode = async (e) => {
     e.preventDefault();
-    const created = storageService.createAdminAccessCode({
+    const created = await storageService.createAdminAccessCode({
       itemId: selectedBookForCode,
       recipientName: recipientNote
     });
+    if (created && created.success === false) {
+      alert(created.message || "Erreur lors de la création du code.");
+      return;
+    }
     setModalSuccessCode(created);
     setRecipientNote('');
-    refreshData();
+    await refreshData(false);
   };
 
-  const handleDeleteCode = (codeId, status) => {
+  const handleDeleteCode = async (codeId, status) => {
     const isBlocked = status === 'BLOQUÉ';
     const msg = isBlocked 
       ? "Supprimer définitivement ce code bloqué ?\n\nCette action est irréversible et le retirera définitivement du système."
       : "Supprimer ce code d'accès non utilisé ?\n\nCe code n'ayant pas encore été activé par un élève, il sera immédiatement annulé.";
 
     if (window.confirm(msg)) {
-      const res = storageService.deleteAdminCode(codeId);
+      const res = await storageService.deleteAdminCode(codeId);
       if (res && res.success === false && res.message) {
         alert(res.message);
       }
-      refreshData();
+      await refreshData(false);
     }
   };
 
-  const handleBlockCode = (codeId) => {
+  const handleBlockCode = async (codeId) => {
     if (window.confirm("Bloquer ce code d'accès ?\n\nL'élève qui l'utilise n'aura plus accès à la formation et sera immédiatement déconnecté.")) {
-      storageService.blockAdminCode(codeId);
-      refreshData();
+      await storageService.blockAdminCode(codeId);
+      await refreshData(false);
     }
   };
 
-  const handleUnblockCode = (codeId) => {
+  const handleUnblockCode = async (codeId) => {
     if (window.confirm("Débloquer ce code d'accès ?\n\nL'accès à la formation sera rétabli pour l'élève.")) {
-      storageService.unblockAdminCode(codeId);
-      refreshData();
+      await storageService.unblockAdminCode(codeId);
+      await refreshData(false);
     }
   };
 
-  const handleCopy = (code) => {
-    navigator.clipboard.writeText(code);
+  const handleCopy = async (code) => {
+    await copyToClipboard(code);
     setCopiedCode(code);
     setTimeout(() => setCopiedCode(null), 1800);
   };
 
-  const handleCopyWhatsAppMessage = (codeItem) => {
+  const handleCopyWhatsAppMessage = async (codeItem) => {
     const text = `Bonjour ! Voici votre code d'accès offert pour débloquer la formation "${codeItem.itemTitle}" sur Mr Ben :\n\n🎁 Code : ${codeItem.code}\n🔗 Accès direct : https://formation.gpower-store.com/\n\nCliquez sur "Débloquer", connectez-vous avec votre Google, et saisissez ce code. Accès immédiat et illimité !`;
-    navigator.clipboard.writeText(text);
+    await copyToClipboard(text);
     setWhatsappCopied(true);
     setTimeout(() => setWhatsappCopied(false), 2000);
   };
 
   const handleExportCSV = () => {
-    const headers = ['Date', 'Nom', 'Email', 'Formation', 'Montant', 'Code'];
+    const headers = ['Date', 'Nom', 'Email', 'Formation', 'Montant', 'Code', 'Statut'];
     const rows = orders.map(o => [
-      `"${o.date || ''}"`,
-      `"${(o.clientName || '').replace(/"/g, '""')}"`,
-      `"${(o.clientEmail || '').replace(/"/g, '""')}"`,
-      `"${(o.itemTitle || '').replace(/"/g, '""')}"`,
+      `"${String(o.date || '').replace(/"/g, '""')}"`,
+      `"${String(o.clientName || '').replace(/"/g, '""')}"`,
+      `"${String(o.clientEmail || '').replace(/"/g, '""')}"`,
+      `"${String(o.itemTitle || '').replace(/"/g, '""')}"`,
       `"${o.amount || 0}"`,
-      `"${o.code || ''}"`
+      `"${String(o.code || '').replace(/"/g, '""')}"`,
+      `"${String(o.status || 'Actif').replace(/"/g, '""')}"`
     ]);
-    const csvContent = 'data:text/csv;charset=utf-8,\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const csvString = '\uFEFF' + [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = encodeURI(csvContent);
+    link.href = url;
     link.download = `eleves_mrben_${new Date().toISOString().slice(0, 10)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   // Filtrage
@@ -614,13 +629,58 @@ export function AdminDashboard({ onClose }) {
   const usedCount = adminCodes.filter(c => c.status === 'UTILISÉ').length;
   const blockedCount = adminCodes.filter(c => c.status === 'BLOQUÉ').length;
 
-  // Calculs du donut de répartition des formations vendues
-  const totalOrdersCount = orders.length || 1;
-  const bdPercent = Math.round((stats.countBD / totalOrdersCount) * 100) || 50;
-  const videoPercent = 100 - bdPercent;
+  // Calculs réels du donut de répartition des formations actives (sans les commandes bloquées)
+  const validPairCount = stats.countBD + stats.countVideo;
+  const bdPercent = validPairCount > 0 ? Math.round((stats.countBD / validPairCount) * 100) : 0;
+  const videoPercent = validPairCount > 0 ? (100 - bdPercent) : 0;
   const circleCircumference = 2 * Math.PI * 38; // ~238.76
   const bdStrokeDash = (bdPercent / 100) * circleCircumference;
   const videoStrokeDash = (videoPercent / 100) * circleCircumference;
+
+  // Calcul réel de la tendance des inscriptions sur les 7 derniers jours
+  const overviewTrend7d = React.useMemo(() => {
+    const dayNames = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam'];
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const dt = new Date();
+      dt.setHours(0, 0, 0, 0);
+      dt.setDate(dt.getDate() - i);
+      const y = dt.getFullYear();
+      const m = String(dt.getMonth() + 1).padStart(2, '0');
+      const d = String(dt.getDate()).padStart(2, '0');
+      days.push({
+        iso: `${y}-${m}-${d}`,
+        frPrefix: `${d}/${m}/${y}`,
+        label: i === 0 ? "Aujourd'hui" : dayNames[dt.getDay()],
+        count: 0
+      });
+    }
+
+    orders.forEach(o => {
+      if (String(o.status || '').toUpperCase() === 'BLOQUÉ') return;
+      const created = String(o.createdAt || '');
+      const dateStr = String(o.date || '');
+      for (const bucket of days) {
+        if ((created && created.startsWith(bucket.iso)) || (dateStr && dateStr.startsWith(bucket.frPrefix))) {
+          bucket.count += 1;
+          break;
+        }
+      }
+    });
+
+    const total7d = days.reduce((s, b) => s + b.count, 0);
+    const maxCount = Math.max(1, ...days.map(b => b.count));
+    const points = days.map((b, idx) => {
+      const x = 15 + (idx / 6) * 470;
+      const y = 115 - (b.count / maxCount) * 85;
+      return { ...b, x: Math.round(x), y: Math.round(y) };
+    });
+
+    const linePath = points.map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt.x},${pt.y}`).join(' ');
+    const areaPath = `${linePath} L ${points[points.length - 1].x},120 L ${points[0].x},120 Z`;
+
+    return { points, linePath, areaPath, total7d };
+  }, [orders]);
 
   return (
     <div className="admin-app-wrapper">
@@ -866,7 +926,7 @@ export function AdminDashboard({ onClose }) {
 
                 <button 
                   className={`btn-icon-only ${isRefreshing ? 'refresh-spin' : ''}`}
-                  onClick={refreshData}
+                  onClick={() => refreshData(true)}
                   title="Actualiser les données"
                 >
                   <RefreshCw size={15} />
@@ -943,20 +1003,20 @@ export function AdminDashboard({ onClose }) {
                   {/* SECTION DES GRAPHES PROFESSIONNELS (SVG Pur Ultra Fluide) */}
                   <div className="charts-double-row">
                     
-                    {/* Graphe 1 : Courbe d'activité / Évolution */}
+                    {/* Graphe 1 : Courbe d'activité / Évolution réelle sur 7 jours */}
                     <div className="chart-card-box">
                       <div className="chart-card-header">
                         <div className="chart-title-wrap">
                           <TrendingUp size={16} className="text-gold" />
                           <div>
-                            <h4>Tendance des Inscriptions & Activité</h4>
-                            <span className="chart-subtext">Progression continue des accès</span>
+                            <h4>Tendance des Inscriptions (7 jours)</h4>
+                            <span className="chart-subtext">Évolution réelle des commandes actives</span>
                           </div>
                         </div>
-                        <span className="chart-trend-tag">+100% d'activité</span>
+                        <span className="chart-trend-tag">{overviewTrend7d.total7d} inscription(s) / 7j</span>
                       </div>
 
-                      {/* SVG Courbe graphique avec gradient lumineux */}
+                      {/* SVG Courbe graphique calculée en direct */}
                       <div className="svg-chart-container">
                         <svg viewBox="0 0 500 140" className="smooth-area-chart" preserveAspectRatio="none">
                           <defs>
@@ -972,41 +1032,41 @@ export function AdminDashboard({ onClose }) {
                             </linearGradient>
                           </defs>
 
-                          {/* Lignes horizontales de repère */}
                           <line x1="0" y1="30" x2="500" y2="30" stroke="rgba(255,255,255,0.04)" strokeDasharray="4 4" />
                           <line x1="0" y1="75" x2="500" y2="75" stroke="rgba(255,255,255,0.04)" strokeDasharray="4 4" />
                           <line x1="0" y1="120" x2="500" y2="120" stroke="rgba(255,255,255,0.06)" />
 
-                          {/* Remplissage fluide avec gradient */}
-                          <path 
-                            d="M 10,120 L 10,110 Q 90,115 160,85 T 310,65 T 410,35 L 490,25 L 490,120 Z" 
-                            fill="url(#areaGoldGrad)" 
-                          />
-
-                          {/* Courbe principale dorée */}
-                          <path 
-                            d="M 10,110 Q 90,115 160,85 T 310,65 T 410,35 L 490,25" 
-                            fill="none" 
-                            stroke="url(#lineStrokeGrad)" 
-                            strokeWidth="2.5" 
+                          <path d={overviewTrend7d.areaPath} fill="url(#areaGoldGrad)" />
+                          <path
+                            d={overviewTrend7d.linePath}
+                            fill="none"
+                            stroke="url(#lineStrokeGrad)"
+                            strokeWidth="2.5"
                             strokeLinecap="round"
+                            strokeLinejoin="round"
                           />
 
-                          {/* Points interactifs sur la courbe */}
-                          <circle cx="160" cy="85" r="4" fill="#090e18" stroke="#e5b358" strokeWidth="2" />
-                          <circle cx="310" cy="65" r="4" fill="#090e18" stroke="#f59e0b" strokeWidth="2" />
-                          <circle cx="490" cy="25" r="5" fill="#e5b358" stroke="#ffffff" strokeWidth="2" />
+                          {overviewTrend7d.points.map((pt, idx) => (
+                            <circle
+                              key={pt.iso}
+                              cx={pt.x}
+                              cy={pt.y}
+                              r={idx === overviewTrend7d.points.length - 1 ? 5 : 3.5}
+                              fill={idx === overviewTrend7d.points.length - 1 ? "#e5b358" : "#090e18"}
+                              stroke={idx === overviewTrend7d.points.length - 1 ? "#ffffff" : "#e5b358"}
+                              strokeWidth="2"
+                            >
+                              <title>{`${pt.label}: ${pt.count} inscription(s)`}</title>
+                            </circle>
+                          ))}
                         </svg>
 
-                        {/* Axe des jours */}
                         <div className="chart-axis-days">
-                          <span>Lun</span>
-                          <span>Mar</span>
-                          <span>Mer</span>
-                          <span>Jeu</span>
-                          <span>Ven</span>
-                          <span>Sam</span>
-                          <span className="text-gold">Aujourd'hui</span>
+                          {overviewTrend7d.points.map((pt, idx) => (
+                            <span key={pt.iso} className={idx === overviewTrend7d.points.length - 1 ? 'text-gold' : ''}>
+                              {pt.label}
+                            </span>
+                          ))}
                         </div>
                       </div>
                     </div>
@@ -1059,7 +1119,7 @@ export function AdminDashboard({ onClose }) {
                             />
                           </svg>
                           <div className="donut-center-metric">
-                            <strong>{orders.length}</strong>
+                            <strong>{stats.totalOrders}</strong>
                             <small>ventes</small>
                           </div>
                         </div>
@@ -1546,12 +1606,16 @@ export function AdminDashboard({ onClose }) {
                                   <span className="feed-device">{item.device}</span>
                                 </div>
                                 <span className="feed-event">
-                                  {item.event === 'page_view' ? 'Consultation de la page' : 
-                                   item.event.includes('unlock') ? '🎯 Clic Débloquer formation' :
-                                   item.event.includes('demo') ? '📖 Lecture d\'un extrait' :
-                                   item.event.includes('fedapay') || item.event.includes('pay') ? '💳 Paiement FedaPay' :
-                                   item.event.includes('whatsapp') ? '💬 Clic WhatsApp' : 
-                                   item.event.includes('switch') ? '🔄 Bascule de formation' : item.event}
+                                  {(() => {
+                                    const evt = String(item.event || '');
+                                    if (evt === 'page_view') return 'Consultation de la page';
+                                    if (evt.includes('unlock')) return '🎯 Clic Débloquer formation';
+                                    if (evt.includes('demo')) return "📖 Lecture d'un extrait";
+                                    if (evt.includes('fedapay') || evt.includes('pay')) return '💳 Paiement FedaPay';
+                                    if (evt.includes('whatsapp')) return '💬 Clic WhatsApp';
+                                    if (evt.includes('switch')) return '🔄 Bascule de formation';
+                                    return evt || 'Interaction';
+                                  })()}
                                 </span>
                               </div>
                               <span className="feed-time">
@@ -1731,10 +1795,16 @@ export function AdminDashboard({ onClose }) {
                               </button>
                             </td>
                             <td>
-                              <span className="badge-status-green">
-                                <CheckCircle2 size={11} />
-                                <span>Actif</span>
-                              </span>
+                              {String(ord.status || '').toUpperCase() === 'BLOQUÉ' ? (
+                                <span className="pill-status-blocked">
+                                  ⛔ Bloqué
+                                </span>
+                              ) : (
+                                <span className="badge-status-green">
+                                  <CheckCircle2 size={11} />
+                                  <span>Actif</span>
+                                </span>
+                              )}
                             </td>
                           </tr>
                         ))}
@@ -2366,7 +2436,11 @@ export function AdminDashboard({ onClose }) {
                               </td>
                               <td>
                                 <span className="label-formation-clean gold">
-                                  🌟 Les 2 Formations
+                                  {p.targetBookId === 'livre-bd-storytelling'
+                                    ? '📕 BD Storytelling'
+                                    : p.targetBookId === 'livre-videos-ia'
+                                      ? '🎬 Vidéos IA'
+                                      : '🌟 Les 2 Formations'}
                                 </span>
                               </td>
                               <td>
@@ -2396,7 +2470,7 @@ export function AdminDashboard({ onClose }) {
                               <td>
                                 {isBlocked ? (
                                   <span className="pill-status-blocked">⛔ Bloqué</span>
-                                ) : !p.password ? (
+                                ) : !(p.hasPassword || p.password) ? (
                                   <span className="pill-status-pending" title="En attente de 1ère connexion par le promoteur">⏳ En attente</span>
                                 ) : (
                                   <span className="pill-status-avail">🟢 Actif</span>
@@ -2657,7 +2731,7 @@ export function AdminDashboard({ onClose }) {
          ==================================================================== */}
       {isPromoModalOpen && (() => {
         const priceBook1 = Number(formationPrices['livre-bd-storytelling']) || 2500;
-        const priceBook2 = Number(formationPrices['livre-videos-ia']) || 2500;
+        const priceBook2 = Number(formationPrices['livre-videos-ia']) || 3100;
 
         const reductionPctNum = Math.min(100, Math.max(0, Number(promoterForm.reductionPct) || 0));
         const commissionPctNum = Math.min(100, Math.max(0, Number(promoterForm.commissionPct) || 0));
@@ -2944,7 +3018,7 @@ export function AdminDashboard({ onClose }) {
          ==================================================================== */}
       {isEditPromoModalOpen && (() => {
         const priceBook1 = Number(formationPrices['livre-bd-storytelling']) || 2500;
-        const priceBook2 = Number(formationPrices['livre-videos-ia']) || 2500;
+        const priceBook2 = Number(formationPrices['livre-videos-ia']) || 3100;
 
         const reductionPctNum = Math.min(90, Math.max(1, Number(editPromoterForm.reductionPct) || 0));
         const commissionPctNum = Math.min(90, Math.max(1, Number(editPromoterForm.commissionPct) || 0));

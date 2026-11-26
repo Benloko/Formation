@@ -29,7 +29,7 @@ function sendSmtpMail($to, $subject, $htmlMessage, $altText = '') {
     $fromEmail = defined('SMTP_FROM_EMAIL') ? SMTP_FROM_EMAIL : $user;
     $fromName = defined('SMTP_FROM_NAME') ? SMTP_FROM_NAME : 'Mr Ben Formations';
 
-    $timeout = 15;
+    $timeout = 10;
     $errno = 0;
     $errstr = '';
 

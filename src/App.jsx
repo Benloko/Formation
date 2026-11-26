@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense, lazy } from 'react';
 import { Header } from './components/Header';
 import { TypewriterMessage } from './components/TypewriterMessage';
 import { AnimatedStickers } from './components/AnimatedStickers';
@@ -9,31 +9,40 @@ import { ContactBookView } from './components/ContactBookView';
 import { CheckoutModal } from './components/CheckoutModal';
 import { BonusModal } from './components/BonusModal';
 import { BookReader } from './components/BookReader';
-import { AdminDashboard } from './components/AdminDashboard';
-import { PromoterPortal } from './components/PromoterPortal';
 import { InAppBrowserBanner } from './components/InAppBrowserBanner';
 import { detectInAppBrowser } from './utils/inAppBrowser';
 import { storageService } from './services/storageService';
 import { analyticsService } from './services/analyticsService';
-import { BOOKS_DATA, DUO_PACK } from './data/booksData';
+import { BOOKS_DATA } from './data/booksData';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import './App.css';
 
-// Helper pour récupérer le pourcentage de réduction depuis l'URL
-const getPctFromUrl = () => {
-  try {
-    if (typeof window !== 'undefined') {
-      if (window.location.search) {
-        const sp = new URLSearchParams(window.location.search);
-        if (sp.has('pct')) return Math.max(1, Math.min(90, parseInt(sp.get('pct'), 10) || 20));
-      }
-      if (window.location.hash && window.location.hash.includes('pct=')) {
-        const hsp = new URLSearchParams(window.location.hash.split('?')[1] || '');
-        if (hsp.has('pct')) return Math.max(1, Math.min(90, parseInt(hsp.get('pct'), 10) || 20));
-      }
-    }
-  } catch {}
-  return 20;
+// Chargement différé des espaces Admin & Promoteur pour alléger fortement le chargement mobile initial
+const AdminDashboard = lazy(() => import('./components/AdminDashboard').then(m => ({ default: m.AdminDashboard })));
+const PromoterPortal = lazy(() => import('./components/PromoterPortal').then(m => ({ default: m.PromoterPortal })));
+
+const isPromoterUrl = () => {
+  if (typeof window === 'undefined') return false;
+  const hashLower = (window.location.hash || '').toLowerCase();
+  const searchLower = (window.location.search || '').toLowerCase();
+  return (
+    hashLower.startsWith('#promoteur') ||
+    hashLower.startsWith('#espace-promoteur') ||
+    searchLower.includes('tab=promoteur') ||
+    searchLower.includes('view=promoteur')
+  );
+};
+
+const hasBuyerPromoInUrl = () => {
+  if (typeof window === 'undefined' || isPromoterUrl()) return false;
+  const search = window.location.search || '';
+  const hash = window.location.hash || '';
+  return (
+    search.includes('promo=') ||
+    search.includes('code=') ||
+    hash.includes('promo=') ||
+    hash.includes('code=')
+  );
 };
 
 // Helper pour synchroniser et analyser l'ancre URL (#formations, #services, #contact, #lecture, etc.) ou paramètres de requête
@@ -88,26 +97,35 @@ const parseHash = () => {
 export function App() {
   // Restauration intelligente de l'état de navigation au rechargement (F5 / Refresh)
   const getInitialNavigation = () => {
-    // Si l'URL comporte un code promo (?promo=... ou #formations?promo=...), on ouvre DIRECTEMENT la vue Formations !
-    const hasPromoInUrl = (typeof window !== 'undefined') && (
-      (window.location.search && (window.location.search.includes('promo=') || window.location.search.includes('code='))) ||
-      (window.location.hash && (window.location.hash.includes('promo=') || window.location.hash.includes('code=')))
-    );
+    const hasPromoInUrl = hasBuyerPromoInUrl();
+    let hasAccessLink = false;
+    let queryBookId = null;
+    try {
+      const sp = new URLSearchParams(window.location.search || '');
+      hasAccessLink = Boolean((sp.get('access') || '').trim());
+      queryBookId = sp.get('book');
+    } catch {}
 
     const fromHash = parseHash();
     if (fromHash?.tab) {
+      const targetBookId = fromHash.bookId || queryBookId;
       let book = BOOKS_DATA[0];
-      if (fromHash.bookId) {
-        const found = BOOKS_DATA.find(b => b.id === fromHash.bookId);
+      if (targetBookId) {
+        const found = BOOKS_DATA.find(b => b.id === targetBookId);
         if (found) book = found;
       }
 
-      // Règle de sécurité : si accès direct à #lecture sans avoir débloqué la formation
+      // Si lien d'accès direct depuis l'e-mail Gmail (?access=...), attendre le déblocage auto sans ouvrir Checkout
       if (fromHash.tab === 'READER' && !storageService.isBookUnlocked(book.id)) {
-        return { tab: 'FORMATIONS', book, openCheckout: true };
+        return { tab: 'FORMATIONS', book, openCheckout: !hasAccessLink };
       }
 
       return { tab: fromHash.tab, book };
+    }
+
+    if (hasAccessLink) {
+      const found = queryBookId ? BOOKS_DATA.find(b => b.id === queryBookId) : null;
+      return { tab: 'FORMATIONS', book: found || BOOKS_DATA[0] };
     }
 
     if (hasPromoInUrl) {
@@ -141,8 +159,8 @@ export function App() {
   const [isUnlockOpen, setIsUnlockOpen] = useState(false);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(() => initialNav.openCheckout || false);
   const [isBonusOpen, setIsBonusOpen] = useState(false);
-  const [isAdminOpen, setIsAdminOpen] = useState(() => window.location.hash === '#admin');
-  const [isPromoterOpen, setIsPromoterOpen] = useState(() => (window.location.hash || '').toLowerCase().startsWith('#promoteur'));
+  const [isAdminOpen, setIsAdminOpen] = useState(() => Boolean(parseHash()?.isAdmin));
+  const [isPromoterOpen, setIsPromoterOpen] = useState(() => Boolean(parseHash()?.isPromoter));
 
   // Détection des navigateurs intégrés (Facebook Lite, Instagram, TikTok) pour masquer l'interface
   const [isInAppActive, setIsInAppActive] = useState(() => {
@@ -156,45 +174,83 @@ export function App() {
     }
   });
 
-  // Bannière de code promo détecté via lien d'un promoteur (UNIQUEMENT si l'URL courante comporte un lien promo)
-  const [activePromoBanner, setActivePromoBanner] = useState(() => {
+  // Bannière de code promo détecté via lien d'un promoteur (UNIQUEMENT si code promo valide côté serveur)
+  const resolveActivePromoBanner = () => {
     try {
-      const hasPromoInUrl = (typeof window !== 'undefined') && (
-        (window.location.search && (window.location.search.includes('promo=') || window.location.search.includes('code='))) ||
-        (window.location.hash && (window.location.hash.includes('promo=') || window.location.hash.includes('code=')))
-      );
-      if (!hasPromoInUrl) {
+      if (!hasBuyerPromoInUrl() && !storageService.getPendingPromoCode()) {
         return null;
       }
-      const code = storageService.detectAndSavePromoFromUrl();
-      if (code) {
-        const promoter = storageService.getPromoterByCode(code);
-        if (promoter?.status === 'BLOQUÉ') {
-          return null;
-        }
-        const pct = (promoter && promoter.reductionPct) ? promoter.reductionPct : getPctFromUrl();
-        return { code, reductionPct: pct, targetBookId: promoter?.targetBookId || 'all' };
+      const code = storageService.detectAndSavePromoFromUrl() || storageService.getPendingPromoCode();
+      if (!code) return null;
+
+      const promoter = storageService.getPromoterByCode(code);
+      if (!promoter || promoter.status === 'BLOQUÉ') {
+        return null;
       }
-    } catch {}
-    return null;
-  });
+      return {
+        code: promoter.codePromo || code,
+        reductionPct: promoter.reductionPct || 20,
+        targetBookId: promoter.targetBookId || 'all'
+      };
+    } catch {
+      return null;
+    }
+  };
+
+  const [activePromoBanner, setActivePromoBanner] = useState(() => resolveActivePromoBanner());
 
   const [, setAuthTick] = useState(0);
 
   React.useEffect(() => {
-    // 1. Détection automatique du retour de paiement FedaPay (notamment redirection Mobile Money MTN, Moov, Wave)
-    const checkPaymentRedirect = async () => {
+    // 1. Flux de démarrage séquentiel : lien direct Gmail (?access=...) -> retour Mobile Money FedaPay -> sync cloud
+    const runStartupFlows = async () => {
       try {
         if (typeof window === 'undefined') return;
         const urlParams = new URLSearchParams(window.location.search);
+
+        // 1a. Lien direct envoyé dans le Gmail de l'élève (?book=...&access=MB-...)
+        const directAccessCode = (urlParams.get('access') || '').trim();
+        const requestedBookId = (urlParams.get('book') || '').trim();
+        if (directAccessCode) {
+          const cleanBookTarget = requestedBookId && requestedBookId !== 'pack-duo-mr-ben' ? requestedBookId : '';
+          const res = await storageService.unlockWithCodeAsync(directAccessCode, cleanBookTarget);
+
+          // Retirer le code personnel de la barre d'adresse dès qu'il est traité
+          const targetId = cleanBookTarget || res?.order?.itemId || 'livre-bd-storytelling';
+          const matchedBook = BOOKS_DATA.find(b => b.id === targetId) || BOOKS_DATA[0];
+
+          if (res && res.success) {
+            setIsCheckoutOpen(false);
+            setIsUnlockOpen(false);
+            if (!cleanBookTarget && res.order?.itemId === 'pack-duo-mr-ben') {
+              setSelectedBookForAction(BOOKS_DATA[0]);
+              setActiveTab('FORMATIONS');
+              window.history.replaceState({}, document.title, window.location.pathname + '#formations');
+            } else {
+              setSelectedBookForAction(matchedBook);
+              setActiveTab('READER');
+              window.history.replaceState(
+                { tab: 'READER', bookId: matchedBook.id },
+                document.title,
+                `${window.location.pathname}#lecture?book=${encodeURIComponent(matchedBook.id)}`
+              );
+            }
+            return;
+          } else {
+            window.history.replaceState({}, document.title, window.location.pathname + '#formations');
+          }
+        }
+
+        // 1b. Retour de paiement FedaPay (redirection Mobile Money MTN, Moov, Wave)
         const status = (urlParams.get('status') || urlParams.get('fedapay_status') || '').toLowerCase();
         const txId = urlParams.get('id') || urlParams.get('transaction_id') || '';
 
-        if (status === 'approved' || status === 'completed' || (txId && status !== 'declined' && status !== 'canceled')) {
+        if (status === 'approved' || status === 'completed') {
           const pending = storageService.getPendingPaymentIntent();
-          if (pending && pending.bookId) {
-            // Créer la commande et débloquer immédiatement le livre
-            const createdOrder = storageService.createOrder({
+          const isRecentIntent = pending && pending.timestamp && (Date.now() - pending.timestamp < 2 * 60 * 60 * 1000);
+          if (pending && pending.bookId && isRecentIntent) {
+            // Attendre l'enregistrement serveur + l'envoi de l'e-mail Gmail AVANT la synchro cloud
+            const orderRes = await storageService.createOrderAsync({
               clientName: (pending.selectedGmail || 'client').split('@')[0],
               clientEmail: pending.selectedGmail || 'client@mrben.com',
               clientPhone: '',
@@ -206,6 +262,7 @@ export function App() {
               promoCode: pending.promoCode,
               discountAmount: pending.discountAmount || 0
             });
+            const createdOrder = orderRes.order;
 
             if (pending.promoCode) {
               storageService.recordPromoSale(pending.promoCode, {
@@ -223,6 +280,8 @@ export function App() {
               storageService.setLoggedInGmail(pending.selectedGmail);
             }
 
+            await storageService.initCloudSync(pending.selectedGmail || null);
+
             // Ouvrir directement la formation débloquée pour l'élève !
             const bookToOpen = BOOKS_DATA.find(b => b.id === pending.bookId) || BOOKS_DATA[0];
             setSelectedBookForAction(bookToOpen);
@@ -230,21 +289,33 @@ export function App() {
             setIsCheckoutOpen(false);
 
             // Nettoyer l'URL sans recharger la page
-            const cleanUrl = window.location.pathname + (window.location.hash || '');
-            window.history.replaceState({}, document.title, cleanUrl);
+            const cleanUrl = `${window.location.pathname}#lecture?book=${encodeURIComponent(bookToOpen.id)}`;
+            window.history.replaceState({ tab: 'READER', bookId: bookToOpen.id }, document.title, cleanUrl);
+            return;
+          }
+        }
 
-            await storageService.initCloudSync();
-          } else {
-            await storageService.initCloudSync();
+        // 2. Synchronisation initiale avec le cloud Hostinger
+        await storageService.initCloudSync();
+
+        // Si l'utilisateur arrivait directement sur #lecture et que le cloud vient de confirmer son accès
+        const fromHashNow = parseHash();
+        if (fromHashNow?.tab === 'READER') {
+          const targetBk = fromHashNow.bookId
+            ? (BOOKS_DATA.find(b => b.id === fromHashNow.bookId) || BOOKS_DATA[0])
+            : BOOKS_DATA[0];
+          if (storageService.isBookUnlocked(targetBk.id)) {
+            setSelectedBookForAction(targetBk);
+            setIsCheckoutOpen(false);
+            setActiveTab('READER');
           }
         }
       } catch {}
     };
 
-    checkPaymentRedirect();
+    runStartupFlows();
 
-    // 2. Synchronisation initiale et périodique avec le cloud Hostinger
-    storageService.initCloudSync();
+    // Synchronisation périodique avec le cloud Hostinger
     const syncInterval = setInterval(() => {
       storageService.initCloudSync();
     }, 60000);
@@ -261,46 +332,20 @@ export function App() {
     window.addEventListener('storage', handleAuthEvent);
 
     const checkPromo = () => {
-      try {
-        const hasPromoInUrl = (typeof window !== 'undefined') && (
-          (window.location.search && (window.location.search.includes('promo=') || window.location.search.includes('code='))) ||
-          (window.location.hash && (window.location.hash.includes('promo=') || window.location.hash.includes('code=')))
-        );
-        if (!hasPromoInUrl) {
-          setActivePromoBanner(null);
-          return;
-        }
-        const code = storageService.detectAndSavePromoFromUrl();
-        if (code) {
-          const promoter = storageService.getPromoterByCode(code);
-          if (promoter?.status === 'BLOQUÉ') {
-            setActivePromoBanner(null);
-            return;
-          }
-          const pct = (promoter && promoter.reductionPct) ? promoter.reductionPct : getPctFromUrl();
-          setActivePromoBanner({ code, reductionPct: pct, targetBookId: promoter?.targetBookId || 'all' });
-          return;
-        }
-        setActivePromoBanner(null);
-      } catch {
-        setActivePromoBanner(null);
-      }
+      setActivePromoBanner(resolveActivePromoBanner());
     };
 
     const onPromoCleared = () => {
       setActivePromoBanner(null);
     };
 
-    const onPromoDetected = (e) => {
-      const code = e.detail?.code;
-      const pct = e.detail?.pct || getPctFromUrl();
-      if (code) {
-        setActivePromoBanner({ code, reductionPct: pct });
-      }
+    const onPromoDetected = () => {
+      setActivePromoBanner(resolveActivePromoBanner());
     };
 
     checkPromo();
     window.addEventListener('hashchange', checkPromo);
+    window.addEventListener('mrben_cloud_synced', checkPromo);
     window.addEventListener('mrben_promo_detected', onPromoDetected);
     window.addEventListener('mrben_promo_cleared', onPromoCleared);
     return () => {
@@ -309,6 +354,7 @@ export function App() {
       window.removeEventListener('mrben_auth_changed', handleAuthEvent);
       window.removeEventListener('storage', handleAuthEvent);
       window.removeEventListener('hashchange', checkPromo);
+      window.removeEventListener('mrben_cloud_synced', checkPromo);
       window.removeEventListener('mrben_promo_detected', onPromoDetected);
       window.removeEventListener('mrben_promo_cleared', onPromoCleared);
     };
@@ -318,7 +364,11 @@ export function App() {
   React.useEffect(() => {
     const formationId = selectedBookForAction?.id || '';
     if (activeTab === 'READER') {
-      analyticsService.trackDemoRead(formationId || 'lecture-demo');
+      if (formationId && storageService.isBookUnlocked(formationId)) {
+        analyticsService.trackPageView('#lecture', formationId);
+      } else {
+        analyticsService.trackDemoRead(formationId || 'lecture-demo');
+      }
     } else {
       analyticsService.trackPageView(window.location.pathname + (window.location.hash || ''), formationId);
     }
@@ -416,14 +466,15 @@ export function App() {
     }
   };
 
-  // Initialisation de l'historique au montage (évite de fermer le site sur retour téléphone)
+  // Initialisation de l'historique au montage (préserve les paramètres ?promo= et évite de fermer le site sur retour mobile)
   React.useEffect(() => {
     const initialHash = window.location.hash;
+    const basePath = window.location.pathname + (window.location.search || '');
     if (initialHash && initialHash !== '#' && initialHash !== '#accueil') {
-      window.history.replaceState({ tab: 'HOME' }, '', window.location.pathname);
-      window.history.pushState({ tab: initialNav.tab }, '', initialHash);
+      window.history.replaceState({ tab: 'HOME' }, '', basePath);
+      window.history.pushState({ tab: initialNav.tab }, '', basePath + initialHash);
     } else {
-      window.history.replaceState({ tab: 'HOME' }, '', window.location.pathname);
+      window.history.replaceState({ tab: initialNav.tab }, '', basePath);
     }
   }, []);
 
@@ -634,6 +685,7 @@ export function App() {
             onBack={handleCloseView}
             onClose={handleCloseView}
             onOpenCheckout={(targetBk) => handleOpenBookUnlock(targetBk)}
+            onOpenUnlockModal={() => setIsUnlockOpen(true)}
             onSelectBook={(newBook) => {
               if (newBook) {
                 setSelectedBookForAction(newBook);
@@ -669,8 +721,9 @@ export function App() {
           item={selectedBookForAction}
           activePromo={activePromoBanner}
           onClose={handleCloseCheckout}
-          onSuccess={(order) => {
-            storageService.initCloudSync();
+          onSuccess={() => {
+            // Déjà synchronisé de manière séquentielle dans CheckoutModal (createOrderAsync -> initCloudSync)
+            setAuthTick(t => t + 1);
           }}
           onOpenTraining={(book) => {
             if (book) setSelectedBookForAction(book);
@@ -690,12 +743,16 @@ export function App() {
 
       {/* Espace Administrateur Mr Ben (Dashboard & Générateur de Codes Sécurisés) */}
       {isAdminOpen && (
-        <AdminDashboard onClose={handleCloseAdmin} />
+        <Suspense fallback={null}>
+          <AdminDashboard onClose={handleCloseAdmin} />
+        </Suspense>
       )}
 
       {/* Espace Partenaire Promoteur Mr Ben */}
       {isPromoterOpen && (
-        <PromoterPortal onClose={handleClosePromoter} />
+        <Suspense fallback={null}>
+          <PromoterPortal onClose={handleClosePromoter} />
+        </Suspense>
       )}
     </div>
   );

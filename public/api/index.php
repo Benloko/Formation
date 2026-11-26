@@ -3,10 +3,14 @@
 // API CENTRALE SÉCURISÉE MR BEN (SYNCHRONISATION UNIVERSELLE)
 // =============================================================================
 
+ini_set('display_errors', '0');
+error_reporting(E_ALL);
+date_default_timezone_set('Africa/Porto-Novo');
+
 header('Content-Type: application/json; charset=UTF-8');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
-header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With');
+header('Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With, X-Admin-Token, X-Promoter-Token');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(200);
@@ -22,7 +26,7 @@ try {
     http_response_code(500);
     echo json_encode([
         'success' => false,
-        'error' => 'Erreur de connexion à la base de données : ' . $e->getMessage()
+        'error' => 'Erreur de connexion à la base de données.'
     ]);
     exit();
 }
@@ -40,6 +44,799 @@ if (!empty($rawInput)) {
             $action = $inputData['action'];
         }
     }
+}
+
+// =============================================================================
+// UTILITAIRES DE SÉCURITÉ, AUTHENTIFICATION & FORMATAGE
+// =============================================================================
+
+function getSigningSecret() {
+    static $secret = null;
+    if ($secret !== null) return $secret;
+
+    $parts = [];
+    if (defined('FEDAPAY_SECRET_KEY') && !empty(FEDAPAY_SECRET_KEY)) {
+        $parts[] = FEDAPAY_SECRET_KEY;
+    }
+    if (defined('DB_PASS') && !empty(DB_PASS)) {
+        $parts[] = DB_PASS;
+    }
+    if (!empty($parts)) {
+        $secret = hash('sha256', implode('|', $parts) . '|mrben_auth_v2');
+        return $secret;
+    }
+
+    // Fallback autonome persisté si aucune clé n'est définie dans config.php
+    $dataDir = __DIR__ . '/data';
+    if (!is_dir($dataDir)) {
+        @mkdir($dataDir, 0755, true);
+    }
+    $keyFile = $dataDir . '/.secret_key';
+    if (file_exists($keyFile)) {
+        $stored = trim((string)@file_get_contents($keyFile));
+        if (strlen($stored) >= 32) {
+            $secret = $stored;
+            return $secret;
+        }
+    }
+    $secret = bin2hex(random_bytes(32));
+    @file_put_contents($keyFile, $secret);
+    @chmod($keyFile, 0600);
+    return $secret;
+}
+
+function base64UrlEncode($data) {
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+
+function base64UrlDecode($data) {
+    $pad = strlen($data) % 4;
+    if ($pad > 0) {
+        $data .= str_repeat('=', 4 - $pad);
+    }
+    return base64_decode(strtr($data, '-_', '+/'));
+}
+
+function generateSignedToken($role, $subject, $ttlSeconds = 604800) {
+    $payload = [
+        'role' => $role,
+        'sub' => (string)$subject,
+        'iat' => time(),
+        'exp' => time() + $ttlSeconds
+    ];
+    $encoded = base64UrlEncode(json_encode($payload));
+    $sig = hash_hmac('sha256', $encoded, getSigningSecret(), true);
+    return $encoded . '.' . base64UrlEncode($sig);
+}
+
+function verifySignedToken($token, $expectedRole) {
+    if (empty($token) || !is_string($token)) return null;
+    $parts = explode('.', trim($token));
+    if (count($parts) !== 2) return null;
+
+    [$encoded, $sigEncoded] = $parts;
+    $expectedSig = base64UrlEncode(hash_hmac('sha256', $encoded, getSigningSecret(), true));
+    if (!hash_equals($expectedSig, $sigEncoded)) return null;
+
+    $decoded = json_decode(base64UrlDecode($encoded), true);
+    if (!is_array($decoded)) return null;
+    if (($decoded['role'] ?? '') !== $expectedRole) return null;
+    if (empty($decoded['exp']) || time() > (int)$decoded['exp']) return null;
+    if (empty($decoded['sub'])) return null;
+
+    return $decoded;
+}
+
+function getHeaderValue($headerName) {
+    $serverKey = 'HTTP_' . strtoupper(str_replace('-', '_', $headerName));
+    if (!empty($_SERVER[$serverKey])) {
+        return trim((string)$_SERVER[$serverKey]);
+    }
+    if (function_exists('getallheaders')) {
+        $headers = getallheaders();
+        if (is_array($headers)) {
+            foreach ($headers as $k => $v) {
+                if (strcasecmp($k, $headerName) === 0 && !empty($v)) {
+                    return trim((string)$v);
+                }
+            }
+        }
+    }
+    return '';
+}
+
+function getBearerToken() {
+    $auth = getHeaderValue('Authorization');
+    if (stripos($auth, 'Bearer ') === 0) {
+        return trim(substr($auth, 7));
+    }
+    return '';
+}
+
+function getAdminTokenFromRequest($inputData = []) {
+    $header = getHeaderValue('X-Admin-Token');
+    if (!empty($header)) return $header;
+    if (!empty($inputData['adminToken'])) return trim((string)$inputData['adminToken']);
+    if (!empty($_GET['adminToken'])) return trim((string)$_GET['adminToken']);
+    $bearer = getBearerToken();
+    if (!empty($bearer) && verifySignedToken($bearer, 'admin') !== null) {
+        return $bearer;
+    }
+    return '';
+}
+
+function isAdminAuthenticated($inputData = []) {
+    $token = getAdminTokenFromRequest($inputData);
+    return verifySignedToken($token, 'admin') !== null;
+}
+
+function requireAdminAuth($inputData = []) {
+    if (!isAdminAuthenticated($inputData)) {
+        http_response_code(401);
+        echo json_encode([
+            'success' => false,
+            'authRequired' => true,
+            'error' => 'Authentification administrateur requise.',
+            'message' => 'Votre session administrateur a expiré ou n\'est pas autorisée. Veuillez vous reconnecter.'
+        ]);
+        exit();
+    }
+}
+
+function getPromoterTokenFromRequest($inputData = []) {
+    $header = getHeaderValue('X-Promoter-Token');
+    if (!empty($header)) return $header;
+    if (!empty($inputData['promoterToken'])) return trim((string)$inputData['promoterToken']);
+    if (!empty($_GET['promoterToken'])) return trim((string)$_GET['promoterToken']);
+    $bearer = getBearerToken();
+    if (!empty($bearer) && verifySignedToken($bearer, 'promoter') !== null) {
+        return $bearer;
+    }
+    return '';
+}
+
+function getAuthenticatedPromoterId($inputData = []) {
+    $token = getPromoterTokenFromRequest($inputData);
+    $payload = verifySignedToken($token, 'promoter');
+    return $payload ? $payload['sub'] : null;
+}
+
+function verifyPasswordCompatible($plain, $stored) {
+    $stored = trim((string)$stored);
+    if ($stored === '') return false;
+    if (password_verify($plain, $stored)) return true;
+    // Rétrocompatibilité avec les anciens mots de passe en clair stockés avant la migration
+    return hash_equals($stored, $plain);
+}
+
+function isLegacyPlaintextPassword($stored) {
+    $info = password_get_info((string)$stored);
+    return empty($info['algo']);
+}
+
+function maskEmailAddress($email) {
+    $email = strtolower(trim((string)$email));
+    if (empty($email) || strpos($email, '@') === false) return '';
+    [$userPart, $domainPart] = explode('@', $email, 2);
+    $maskedUser = strlen($userPart) <= 2
+        ? $userPart
+        : substr($userPart, 0, 2) . str_repeat('*', max(2, strlen($userPart) - 2));
+    return $maskedUser . '@' . $domainPart;
+}
+
+function getFormationTitleById($bookId) {
+    if ($bookId === 'livre-videos-ia') {
+        return "Création de Vidéos Virales avec l'IA";
+    }
+    if ($bookId === 'pack-duo-mr-ben') {
+        return "Pack VIP Duo : BD Storytelling + Vidéos IA";
+    }
+    return "L'Art du Storytelling & Bandes Dessinées";
+}
+
+function getFormationPricesMap($pdo) {
+    $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('formation_prices', 'formation_original_prices')");
+    $stmt->execute();
+    $settingsRows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+
+    $prices = [
+        'livre-bd-storytelling' => 2500,
+        'livre-videos-ia' => 3100
+    ];
+    $originalPrices = [
+        'livre-bd-storytelling' => 5000,
+        'livre-videos-ia' => 6000
+    ];
+
+    if (!empty($settingsRows['formation_prices'])) {
+        $decodedPrices = json_decode($settingsRows['formation_prices'], true);
+        if (is_array($decodedPrices)) {
+            $prices = array_merge($prices, $decodedPrices);
+        }
+    }
+    if (!empty($settingsRows['formation_original_prices'])) {
+        $decodedOriginalPrices = json_decode($settingsRows['formation_original_prices'], true);
+        if (is_array($decodedOriginalPrices)) {
+            $originalPrices = array_merge($originalPrices, $decodedOriginalPrices);
+        }
+    }
+
+    return ['prices' => $prices, 'originalPrices' => $originalPrices];
+}
+
+function formatPublicPromoter($p) {
+    return [
+        'id' => $p['id'],
+        'codePromo' => $p['code_promo'] ?? '',
+        'targetBookId' => $p['target_book_id'] ?? 'all',
+        'reductionPct' => (int)($p['reduction_pct'] ?? 20),
+        'status' => $p['status'] ?? 'ACTIF'
+    ];
+}
+
+function formatPromoterAuthInfo($p) {
+    $hasPassword = !empty(trim((string)($p['password'] ?? '')));
+    return [
+        'id' => $p['id'],
+        'nom' => $p['nom'] ?? '',
+        'prenom' => $p['prenom'] ?? '',
+        'codePromo' => $p['code_promo'] ?? '',
+        'targetBookId' => $p['target_book_id'] ?? 'all',
+        'reductionPct' => (int)($p['reduction_pct'] ?? 20),
+        'commissionPct' => (int)($p['commission_pct'] ?? 50),
+        'status' => $p['status'] ?? 'ACTIF',
+        'hasPassword' => $hasPassword,
+        'maskedEmail' => maskEmailAddress($p['email'] ?? '')
+    ];
+}
+
+function formatPrivatePromoter($p) {
+    $phone = !empty($p['whatsapp']) ? $p['whatsapp'] : (!empty($p['payout_phone']) ? $p['payout_phone'] : '');
+    $hasPassword = !empty(trim((string)($p['password'] ?? '')));
+    return [
+        'id' => $p['id'],
+        'nom' => $p['nom'] ?? '',
+        'prenom' => $p['prenom'] ?? '',
+        'codePromo' => $p['code_promo'] ?? '',
+        'whatsapp' => $phone,
+        'email' => $p['email'] ?? '',
+        'payoutPhone' => $phone,
+        'targetBookId' => $p['target_book_id'] ?? 'all',
+        'reductionPct' => (int)($p['reduction_pct'] ?? 20),
+        'commissionPct' => (int)($p['commission_pct'] ?? 50),
+        'hasPassword' => $hasPassword,
+        'passwordSetAt' => $p['password_set_at'] ?? '',
+        'status' => $p['status'] ?? 'ACTIF',
+        'salesCount' => (int)($p['sales_count'] ?? 0),
+        'totalEarned' => (int)($p['total_earned'] ?? 0),
+        'salesHistory' => json_decode($p['sales_history'] ?? '[]', true) ?: [],
+        'createdAt' => $p['created_at'] ?? ''
+    ];
+}
+
+function formatOrderRow($o) {
+    return [
+        'id' => $o['id'],
+        'clientName' => $o['client_name'] ?? '',
+        'clientEmail' => $o['client_email'] ?? '',
+        'clientPhone' => $o['client_phone'] ?? '',
+        'itemId' => $o['item_id'] ?? '',
+        'itemTitle' => $o['item_title'] ?? '',
+        'amount' => (int)($o['amount'] ?? 0),
+        'currency' => $o['currency'] ?? 'FCFA',
+        'code' => $o['code'] ?? '',
+        'promoCode' => $o['promo_code'] ?? null,
+        'discountAmount' => (int)($o['discount_amount'] ?? 0),
+        'paymentMethod' => $o['payment_method'] ?? '',
+        'status' => $o['status'] ?? 'Actif',
+        'date' => !empty($o['date']) ? $o['date'] : (isset($o['created_at']) ? date('d/m/Y, H:i', strtotime($o['created_at'])) : date('d/m/Y, H:i')),
+        'createdAt' => $o['created_at'] ?? '',
+        'transactionId' => $o['transaction_id'] ?? ''
+    ];
+}
+
+function formatAdminCodeRow($c) {
+    return [
+        'id' => $c['id'],
+        'code' => $c['code'] ?? '',
+        'itemId' => $c['item_id'] ?? '',
+        'itemTitle' => $c['item_title'] ?? '',
+        'recipientName' => $c['recipient_name'] ?? '',
+        'status' => $c['status'] ?? 'DISPONIBLE',
+        'usedBy' => $c['used_by'] ?? null,
+        'usedAt' => $c['used_at'] ?? null,
+        'blockedAt' => $c['blocked_at'] ?? null,
+        'createdAt' => $c['created_at'] ?? ''
+    ];
+}
+
+function fetchJsonHttp($url, $headers = [], $timeout = 8) {
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_SSL_VERIFYPEER => true
+        ]);
+        $body = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = curl_error($ch);
+        curl_close($ch);
+        if ($body === false) {
+            return ['ok' => false, 'httpCode' => 0, 'error' => $err, 'data' => null];
+        }
+        return [
+            'ok' => ($httpCode >= 200 && $httpCode < 300),
+            'httpCode' => $httpCode,
+            'error' => null,
+            'data' => json_decode($body, true)
+        ];
+    }
+
+    $headerStr = implode("\r\n", $headers);
+    $ctx = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'header' => $headerStr,
+            'timeout' => $timeout,
+            'ignore_errors' => true
+        ]
+    ]);
+    $body = @file_get_contents($url, false, $ctx);
+    if ($body === false) {
+        return ['ok' => false, 'httpCode' => 0, 'error' => 'HTTP request failed', 'data' => null];
+    }
+    $httpCode = 200;
+    if (!empty($http_response_header[0]) && preg_match('/\s(\d{3})\s/', $http_response_header[0], $m)) {
+        $httpCode = (int)$m[1];
+    }
+    return [
+        'ok' => ($httpCode >= 200 && $httpCode < 300),
+        'httpCode' => $httpCode,
+        'error' => null,
+        'data' => json_decode($body, true)
+    ];
+}
+
+function verifyFedaPayTransaction($txId) {
+    $txId = trim((string)$txId);
+    if ($txId === '' || !defined('FEDAPAY_SECRET_KEY') || empty(FEDAPAY_SECRET_KEY)) {
+        return ['checked' => false, 'approved' => false, 'rejected' => false, 'amount' => null, 'tx' => null];
+    }
+
+    $env = (defined('FEDAPAY_ENVIRONMENT') && strtolower(FEDAPAY_ENVIRONMENT) === 'sandbox') ? 'sandbox' : 'live';
+    $baseUrl = ($env === 'sandbox') ? 'https://sandbox-api.fedapay.com/v1' : 'https://api.fedapay.com/v1';
+    $res = fetchJsonHttp("{$baseUrl}/transactions/" . rawurlencode($txId), [
+        'Authorization: Bearer ' . FEDAPAY_SECRET_KEY,
+        'Accept: application/json'
+    ], 8);
+
+    if ($res['httpCode'] === 0) {
+        // Erreur réseau temporaire : ne pas bloquer l'élève
+        return ['checked' => false, 'approved' => false, 'rejected' => false, 'amount' => null, 'tx' => null];
+    }
+
+    if ($res['httpCode'] === 404) {
+        return ['checked' => true, 'approved' => false, 'rejected' => true, 'amount' => null, 'tx' => null];
+    }
+
+    if (!$res['ok'] || !is_array($res['data'])) {
+        return ['checked' => false, 'approved' => false, 'rejected' => false, 'amount' => null, 'tx' => null];
+    }
+
+    $tx = $res['data']['v1/transaction'] ?? $res['data']['transaction'] ?? $res['data']['data'] ?? $res['data'];
+    $status = strtolower((string)($tx['status'] ?? ''));
+
+    if (in_array($status, ['approved', 'transferred', 'completed'], true)) {
+        return [
+            'checked' => true,
+            'approved' => true,
+            'rejected' => false,
+            'amount' => isset($tx['amount']) ? (int)$tx['amount'] : null,
+            'tx' => $tx
+        ];
+    }
+
+    if (in_array($status, ['declined', 'canceled', 'cancelled', 'refunded'], true)) {
+        return [
+            'checked' => true,
+            'approved' => false,
+            'rejected' => true,
+            'amount' => isset($tx['amount']) ? (int)$tx['amount'] : null,
+            'tx' => $tx
+        ];
+    }
+
+    return [
+        'checked' => true,
+        'approved' => false,
+        'rejected' => false,
+        'amount' => isset($tx['amount']) ? (int)$tx['amount'] : null,
+        'tx' => $tx
+    ];
+}
+
+function verifyGoogleAccessToken($accessToken) {
+    $accessToken = trim((string)$accessToken);
+    if ($accessToken === '') return null;
+
+    $res = fetchJsonHttp('https://www.googleapis.com/oauth2/v3/userinfo', [
+        'Authorization: Bearer ' . $accessToken,
+        'Accept: application/json'
+    ], 8);
+
+    if (!$res['ok'] || !is_array($res['data']) || empty($res['data']['email'])) {
+        return null;
+    }
+
+    return strtolower(trim((string)$res['data']['email']));
+}
+
+function creditPromoterForOrder($pdo, $promoCode, $orderId, $txId, $itemId, $itemTitle, $clientEmail, $amount, $date) {
+    $promoCode = strtoupper(trim((string)$promoCode));
+    if ($promoCode === '' || $amount <= 0) return false;
+
+    $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ?");
+    $stmt->execute([$promoCode]);
+    $promoter = $stmt->fetch();
+    if (!$promoter || ($promoter['status'] ?? 'ACTIF') === 'BLOQUÉ') {
+        return false;
+    }
+
+    $targetBookId = $promoter['target_book_id'] ?? 'all';
+    if (!empty($targetBookId) && $targetBookId !== 'all' && $targetBookId !== $itemId && $itemId !== 'pack-duo-mr-ben') {
+        return false;
+    }
+
+    $salesHistory = json_decode($promoter['sales_history'] ?? '[]', true);
+    if (!is_array($salesHistory)) $salesHistory = [];
+
+    // Anti double-commission : vérifier si cette commande ou transaction a déjà été créditée
+    foreach ($salesHistory as $sale) {
+        if (!empty($orderId) && isset($sale['orderId']) && $sale['orderId'] === $orderId) {
+            return false;
+        }
+        if (!empty($txId) && isset($sale['transactionId']) && $sale['transactionId'] === $txId) {
+            return false;
+        }
+    }
+
+    $commPct = max(0, min(90, (int)($promoter['commission_pct'] ?? 50)));
+    $commAmount = (int)round(($amount * $commPct) / 100);
+
+    array_unshift($salesHistory, [
+        'id' => 'sale_' . time() . '_' . substr(md5(uniqid('', true)), 0, 4),
+        'date' => $date,
+        'orderId' => $orderId,
+        'transactionId' => $txId,
+        'bookId' => $itemId,
+        'bookTitle' => $itemTitle,
+        'buyerEmail' => $clientEmail,
+        'paidAmount' => $amount,
+        'commissionEarned' => $commAmount
+    ]);
+
+    $newSalesCount = (int)($promoter['sales_count'] ?? 0) + 1;
+    $newTotalEarned = (int)($promoter['total_earned'] ?? 0) + $commAmount;
+
+    $upStmt = $pdo->prepare("UPDATE promoters SET sales_count = ?, total_earned = ?, sales_history = ? WHERE id = ?");
+    $upStmt->execute([$newSalesCount, $newTotalEarned, json_encode($salesHistory), $promoter['id']]);
+    return true;
+}
+
+function getSiteBaseUrl() {
+    if (defined('SITE_BASE_URL') && !empty(SITE_BASE_URL)) {
+        return rtrim((string)SITE_BASE_URL, '/');
+    }
+    $host = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+    if ($host !== '' && stripos($host, 'localhost') === false && strpos($host, '127.0.0.1') === false) {
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'https';
+        return "{$scheme}://{$host}";
+    }
+    return 'https://formation.gpower-store.com';
+}
+
+function buildPurchaseConfirmationEmailHtml(array $order) {
+    $baseUrl = getSiteBaseUrl();
+    $clientName = htmlspecialchars((string)($order['clientName'] ?? 'Cher(e) élève'), ENT_QUOTES, 'UTF-8');
+    $clientEmail = htmlspecialchars((string)($order['clientEmail'] ?? ''), ENT_QUOTES, 'UTF-8');
+    $itemId = (string)($order['itemId'] ?? 'livre-bd-storytelling');
+    $itemTitle = htmlspecialchars((string)($order['itemTitle'] ?? getFormationTitleById($itemId)), ENT_QUOTES, 'UTF-8');
+    $code = (string)($order['code'] ?? '');
+    $codeHtml = htmlspecialchars($code, ENT_QUOTES, 'UTF-8');
+    $amount = max(0, (int)($order['amount'] ?? 0));
+    $date = htmlspecialchars((string)($order['date'] ?? date('d/m/Y, H:i')), ENT_QUOTES, 'UTF-8');
+    $paymentMethod = htmlspecialchars((string)($order['paymentMethod'] ?? 'Paiement validé'), ENT_QUOTES, 'UTF-8');
+
+    $amountLine = $amount > 0
+        ? number_format($amount, 0, ',', ' ') . ' FCFA'
+        : 'Accès VIP offert';
+
+    $encodedCode = rawurlencode($code);
+    $isDuo = ($itemId === 'pack-duo-mr-ben');
+    $directUrlBD = "{$baseUrl}/?book=livre-bd-storytelling&access={$encodedCode}#lecture?book=livre-bd-storytelling";
+    $directUrlVideo = "{$baseUrl}/?book=livre-videos-ia&access={$encodedCode}#lecture?book=livre-videos-ia";
+    $directUrlMain = $isDuo
+        ? $directUrlBD
+        : "{$baseUrl}/?book=" . rawurlencode($itemId) . "&access={$encodedCode}#lecture?book=" . rawurlencode($itemId);
+
+    $buttonsHtml = '';
+    if ($isDuo) {
+        $buttonsHtml = '
+            <div style="text-align:center;margin:24px 0;">
+                <a href="' . htmlspecialchars($directUrlBD, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 24px;border-radius:10px;margin:6px 4px;">📖 Ouvrir Formation 1 : BD &amp; Storytelling</a>
+                <a href="' . htmlspecialchars($directUrlVideo, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:#1e293b;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:13px 24px;border-radius:10px;margin:6px 4px;">🎬 Ouvrir Formation 2 : Vidéos IA</a>
+            </div>';
+    } else {
+        $buttonsHtml = '
+            <div style="text-align:center;margin:24px 0;">
+                <a href="' . htmlspecialchars($directUrlMain, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:#d97706;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 28px;border-radius:10px;">📖 Ouvrir ma formation maintenant &rarr;</a>
+            </div>';
+    }
+
+    $homeLinkHtml = htmlspecialchars($baseUrl . '/#formations', ENT_QUOTES, 'UTF-8');
+
+    return '<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1.0" />
+<title>Accès débloqué — Mr Ben Formations</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f3ef;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:#1c1917;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#f4f3ef;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#ffffff;border-radius:14px;overflow:hidden;border:1px solid #e7e5e4;">
+          <!-- En-tête sobre -->
+          <tr>
+            <td style="background:linear-gradient(135deg,#18181b 0%,#292524 100%);padding:24px 26px;text-align:center;">
+              <div style="display:inline-block;background:rgba(245,158,11,0.18);border:1px solid rgba(245,158,11,0.45);color:#fbbf24;font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;padding:5px 12px;border-radius:999px;margin-bottom:10px;">ACCÈS À VIE ACTIVÉ</div>
+              <h1 style="margin:0;color:#ffffff;font-size:21px;line-height:1.3;font-weight:800;">Merci pour votre confiance !</h1>
+              <p style="margin:6px 0 0 0;color:#d6d3d1;font-size:13px;">Mr Ben — Formations Storytelling &amp; IA</p>
+            </td>
+          </tr>
+
+          <!-- Corps principal -->
+          <tr>
+            <td style="padding:26px 24px 22px 24px;">
+              <p style="margin:0 0 14px 0;font-size:15px;line-height:1.6;">Bonjour <strong>' . $clientName . '</strong>,</p>
+              <p style="margin:0 0 16px 0;font-size:14px;line-height:1.65;color:#44403c;">
+                Votre accès complet à la formation <strong>« ' . $itemTitle . ' »</strong> est officiellement activé sur votre compte Gmail.
+                <strong>Conservez cet e-mail précieusement :</strong> il contient le lien direct pour rouvrir votre livre à tout moment, même si vous fermez votre navigateur ou changez de téléphone.
+              </p>
+
+              ' . $buttonsHtml . '
+
+              <!-- Carte récapitulative -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#faf9f6;border:1px solid #e7e5e4;border-radius:10px;margin:18px 0;">
+                <tr>
+                  <td style="padding:16px 18px;">
+                    <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#b45309;margin-bottom:10px;">Vos informations d\'accès à conserver</div>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="font-size:13px;line-height:1.65;color:#292524;">
+                      <tr>
+                        <td style="padding:3px 0;color:#78716c;width:42%;">Formation :</td>
+                        <td style="padding:3px 0;font-weight:700;">' . $itemTitle . '</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:3px 0;color:#78716c;">Compte Gmail lié :</td>
+                        <td style="padding:3px 0;font-weight:700;">' . $clientEmail . '</td>
+                      </tr>
+                      <tr>
+                        <td style="padding:3px 0;color:#78716c;">Code d\'accès personnel :</td>
+                        <td style="padding:3px 0;"><span style="display:inline-block;background:#fef3c7;color:#92400e;font-family:monospace;font-weight:800;font-size:14px;padding:2px 8px;border-radius:5px;border:1px solid #fcd34d;">' . $codeHtml . '</span></td>
+                      </tr>
+                      <tr>
+                        <td style="padding:3px 0;color:#78716c;">Lien de la plateforme :</td>
+                        <td style="padding:3px 0;"><a href="' . $homeLinkHtml . '" style="color:#b45309;font-weight:700;text-decoration:underline;">' . htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') . '</a></td>
+                      </tr>
+                      <tr>
+                        <td style="padding:3px 0;color:#78716c;">Règlement :</td>
+                        <td style="padding:3px 0;">' . $amountLine . ' (' . $paymentMethod . ') • ' . $date . '</td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+              </table>
+
+              <div style="background-color:#fffbeb;border-left:3px solid #d97706;border-radius:0 8px 8px 0;padding:12px 14px;font-size:13px;line-height:1.58;color:#57534e;margin:16px 0;">
+                <strong style="color:#92400e;">Astuce pour ne jamais perdre l\'application :</strong><br />
+                Cliquez simplement sur le bouton <em>« Ouvrir ma formation »</em> ci-dessus, ou revenez sur <a href="' . $homeLinkHtml . '" style="color:#b45309;font-weight:600;">formation.gpower-store.com</a> et connectez-vous avec votre compte Google <strong>' . $clientEmail . '</strong> (ou entrez votre code <strong>' . $codeHtml . '</strong>). Votre formation s\'ouvrira immédiatement sans rien repayer.
+              </div>
+
+              <p style="margin:18px 0 0 0;font-size:13px;line-height:1.6;color:#57534e;">
+                Besoin d\'aide ? Écrivez directement à Mr Ben sur WhatsApp :
+                <a href="https://wa.me/2290199728385" style="color:#059669;font-weight:700;text-decoration:none;">+229 01 99 72 83 85</a>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Pied de page -->
+          <tr>
+            <td style="background-color:#fafaf9;border-top:1px solid #e7e5e4;padding:14px 20px;text-align:center;font-size:11px;color:#78716c;">
+              Mr Ben — Plateforme Officielle de Formations • <a href="' . $homeLinkHtml . '" style="color:#78716c;">' . htmlspecialchars($baseUrl, ENT_QUOTES, 'UTF-8') . '</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>';
+}
+
+function sendPurchaseConfirmationEmail($pdo, $orderId, array $orderData, $forceResend = false) {
+    $clientEmail = strtolower(trim((string)($orderData['clientEmail'] ?? '')));
+    if (
+        $clientEmail === '' ||
+        !filter_var($clientEmail, FILTER_VALIDATE_EMAIL) ||
+        in_array($clientEmail, ['client@mrben.com', 'eleve@mrben.com'], true)
+    ) {
+        return ['sent' => false, 'alreadySent' => false, 'skipped' => 'invalid_email'];
+    }
+
+    // Vérifier si l'e-mail a déjà été envoyé pour cette commande (anti-doublon checkout + webhook)
+    if (!$forceResend && !empty($orderId)) {
+        try {
+            $chk = $pdo->prepare("SELECT confirmation_email_sent FROM orders WHERE id = ? LIMIT 1");
+            $chk->execute([$orderId]);
+            $row = $chk->fetch();
+            if ($row && !empty($row['confirmation_email_sent'])) {
+                return ['sent' => false, 'alreadySent' => true];
+            }
+        } catch (Exception $e) {}
+    }
+
+    $itemTitle = (string)($orderData['itemTitle'] ?? getFormationTitleById($orderData['itemId'] ?? ''));
+    $subject = "✅ Accès débloqué : {$itemTitle} — Mr Ben";
+    $html = buildPurchaseConfirmationEmailHtml($orderData);
+
+    // Mode test automatisé (ne pas envoyer de vrais e-mails pendant les tests locaux)
+    if (getenv('MRBEN_SKIP_SMTP') === '1') {
+        if (!empty($orderId)) {
+            try {
+                $pdo->prepare("UPDATE orders SET confirmation_email_sent = 1 WHERE id = ?")->execute([$orderId]);
+            } catch (Exception $e) {}
+        }
+        return ['sent' => true, 'alreadySent' => false, 'simulated' => true];
+    }
+
+    try {
+        $mailRes = sendSmtpMail($clientEmail, $subject, $html);
+        if (!empty($mailRes['success'])) {
+            if (!empty($orderId)) {
+                try {
+                    $pdo->prepare("UPDATE orders SET confirmation_email_sent = 1 WHERE id = ?")->execute([$orderId]);
+                } catch (Exception $e) {}
+            }
+            return ['sent' => true, 'alreadySent' => false];
+        }
+        error_log("Echec envoi e-mail confirmation commande {$orderId} vers {$clientEmail}: " . ($mailRes['error'] ?? 'inconnu'));
+        return ['sent' => false, 'alreadySent' => false, 'error' => $mailRes['error'] ?? 'mail_failed'];
+    } catch (Throwable $e) {
+        error_log("Exception envoi e-mail confirmation commande {$orderId}: " . $e->getMessage());
+        return ['sent' => false, 'alreadySent' => false, 'error' => $e->getMessage()];
+    }
+}
+
+function recordOrderIdempotent($pdo, array $params) {
+    $id = trim((string)($params['id'] ?? ('ord_' . time())));
+    $clientName = trim((string)($params['clientName'] ?? 'Client'));
+    $clientEmail = strtolower(trim((string)($params['clientEmail'] ?? '')));
+    $clientPhone = trim((string)($params['clientPhone'] ?? ''));
+    $itemId = trim((string)($params['itemId'] ?? ''));
+    $itemTitle = trim((string)($params['itemTitle'] ?? getFormationTitleById($itemId)));
+    $amount = max(0, (int)($params['amount'] ?? 0));
+    $code = trim((string)($params['code'] ?? ('MB-' . strtoupper(substr(md5(uniqid('', true)), 0, 8)))));
+    $promoCode = !empty($params['promoCode']) ? strtoupper(trim((string)$params['promoCode'])) : null;
+    $discountAmount = max(0, (int)($params['discountAmount'] ?? 0));
+    $paymentMethod = trim((string)($params['paymentMethod'] ?? 'FedaPay Live'));
+    $txId = trim((string)($params['transactionId'] ?? ''));
+    $date = trim((string)($params['date'] ?? date('d/m/Y, H:i')));
+
+    if ($clientEmail === '' || $itemId === '') {
+        return ['success' => false, 'message' => 'Email et identifiant de formation requis.'];
+    }
+
+    $oneHourAgo = date('Y-m-d H:i:s', time() - 3600);
+    $existing = null;
+
+    // 1. Déduplication par ID ou transaction_id
+    if ($txId !== '') {
+        $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ? OR transaction_id = ? LIMIT 1");
+        $stmt->execute([$id, $txId]);
+        $existing = $stmt->fetch();
+    } else {
+        $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $existing = $stmt->fetch();
+    }
+
+    // 2. Déduplication temporelle (même élève + même formation dans la dernière heure, ex: checkout + webhook)
+    if (!$existing) {
+        $stmt = $pdo->prepare("SELECT * FROM orders WHERE LOWER(client_email) = ? AND item_id = ? AND created_at >= ? AND (status IS NULL OR UPPER(status) != 'BLOQUÉ') LIMIT 1");
+        $stmt->execute([$clientEmail, $itemId, $oneHourAgo]);
+        $existing = $stmt->fetch();
+    }
+
+    $insertIgnore = insertIgnorePrefix($pdo);
+
+    if ($existing) {
+        // Mettre à jour transaction_id s'il manquait encore
+        if ($txId !== '' && empty($existing['transaction_id'])) {
+            $upd = $pdo->prepare("UPDATE orders SET transaction_id = ? WHERE id = ?");
+            $upd->execute([$txId, $existing['id']]);
+        }
+        $effectiveCode = $existing['code'] ?: $code;
+        $effectiveTitle = $existing['item_title'] ?: $itemTitle;
+
+        // S'assurer que le livre est bien débloqué
+        $uStmt = $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)");
+        $uStmt->execute([$clientEmail, $itemId, $effectiveTitle, $effectiveCode]);
+
+        // Si l'e-mail de confirmation n'avait pas encore été envoyé (ex: échec réseau temporaire), tenter une fois
+        $mailStatus = ['sent' => false, 'alreadySent' => !empty($existing['confirmation_email_sent'])];
+        if (empty($existing['confirmation_email_sent'])) {
+            $mailStatus = sendPurchaseConfirmationEmail($pdo, $existing['id'], [
+                'clientName' => $existing['client_name'] ?: $clientName,
+                'clientEmail' => $clientEmail,
+                'itemId' => $itemId,
+                'itemTitle' => $effectiveTitle,
+                'code' => $effectiveCode,
+                'amount' => (int)($existing['amount'] ?? $amount),
+                'date' => $existing['date'] ?: $date,
+                'paymentMethod' => $existing['payment_method'] ?: $paymentMethod
+            ]);
+        }
+
+        return [
+            'success' => true,
+            'duplicate' => true,
+            'orderId' => $existing['id'],
+            'code' => $effectiveCode,
+            'emailSent' => !empty($mailStatus['sent']) || !empty($mailStatus['alreadySent'])
+        ];
+    }
+
+    $insStmt = $pdo->prepare("INSERT INTO orders (
+        id, client_name, client_email, client_phone, item_id, item_title, amount, code, promo_code, discount_amount, payment_method, status, date, transaction_id, confirmation_email_sent
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Actif', ?, ?, 0)");
+    $insStmt->execute([
+        $id, $clientName, $clientEmail, $clientPhone, $itemId, $itemTitle,
+        $amount, $code, $promoCode, $discountAmount, $paymentMethod, $date, $txId
+    ]);
+
+    $uStmt = $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)");
+    $uStmt->execute([$clientEmail, $itemId, $itemTitle, $code]);
+
+    $usrStmt = $pdo->prepare("{$insertIgnore} INTO users (id, email, name) VALUES (?, ?, ?)");
+    $usrStmt->execute(['usr_' . time() . '_' . substr(md5($clientEmail), 0, 4), $clientEmail, $clientName]);
+
+    if (!empty($promoCode)) {
+        creditPromoterForOrder($pdo, $promoCode, $id, $txId, $itemId, $itemTitle, $clientEmail, $amount, $date);
+    }
+
+    // Envoi automatique de l'e-mail de confirmation avec le lien direct vers la formation
+    $mailStatus = sendPurchaseConfirmationEmail($pdo, $id, [
+        'clientName' => $clientName,
+        'clientEmail' => $clientEmail,
+        'itemId' => $itemId,
+        'itemTitle' => $itemTitle,
+        'code' => $code,
+        'amount' => $amount,
+        'date' => $date,
+        'paymentMethod' => $paymentMethod
+    ]);
+
+    return [
+        'success' => true,
+        'duplicate' => false,
+        'orderId' => $id,
+        'code' => $code,
+        'emailSent' => !empty($mailStatus['sent'])
+    ];
 }
 
 if (!function_exists('getCountryNameByCode')) {
@@ -71,110 +868,93 @@ if (!function_exists('getCountryNameByCode')) {
     }
 }
 
+// =============================================================================
+// ROUTEUR DES ACTIONS API
+// =============================================================================
+
 switch ($action) {
     case 'where_am_i':
         echo json_encode([
             'success' => true,
-            'dir' => __DIR__,
-            'doc_root' => $_SERVER['DOCUMENT_ROOT'] ?? '',
-            'script_filename' => $_SERVER['SCRIPT_FILENAME'] ?? '',
+            'status' => 'ok',
             'time' => date('Y-m-d H:i:s')
         ]);
         exit();
 
     // -------------------------------------------------------------------------
-    // 1. Récupération globale pour synchronisation instantanée du frontend
+    // 1. Synchronisation globale (données filtrées selon le niveau d'autorisation)
     // -------------------------------------------------------------------------
     case 'get_all':
-        $email = strtolower(trim($_GET['email'] ?? $inputData['email'] ?? ''));
+        $email = strtolower(trim((string)($_GET['email'] ?? $inputData['email'] ?? '')));
+        $isAdmin = isAdminAuthenticated($inputData);
 
-        // Promoteurs
+        // Promoteurs : complets (sans mot de passe) pour Admin, uniquement publics pour visiteurs
         $stmt = $pdo->query("SELECT * FROM promoters ORDER BY created_at DESC");
-        $promoters = $stmt->fetchAll();
-        foreach ($promoters as &$p) {
-            $p['reductionPct'] = (int)($p['reduction_pct'] ?? 20);
-            $p['commissionPct'] = (int)($p['commission_pct'] ?? 50);
-            $p['codePromo'] = $p['code_promo'] ?? '';
-            $p['targetBookId'] = $p['target_book_id'] ?? 'all';
-            $p['salesCount'] = (int)($p['sales_count'] ?? 0);
-            $p['totalEarned'] = (int)($p['total_earned'] ?? 0);
-            $p['email'] = $p['email'] ?? '';
-            $p['payoutPhone'] = $p['payout_phone'] ?? $p['whatsapp'] ?? '';
-            $p['password'] = trim($p['password'] ?? '');
-            $p['hasPassword'] = !empty($p['password']);
-            $p['passwordSetAt'] = $p['password_set_at'] ?? '';
-            $p['salesHistory'] = json_decode($p['sales_history'] ?? '[]', true) ?: [];
+        $rawPromoters = $stmt->fetchAll();
+        $promoters = [];
+        foreach ($rawPromoters as $p) {
+            $promoters[] = $isAdmin ? formatPrivatePromoter($p) : formatPublicPromoter($p);
         }
 
-        // Codes admin VIP
-        $stmt = $pdo->query("SELECT * FROM admin_codes ORDER BY id DESC");
-        $adminCodes = $stmt->fetchAll();
-        foreach ($adminCodes as &$c) {
-            $c['itemId'] = $c['item_id'] ?? '';
-            $c['itemTitle'] = $c['item_title'] ?? '';
-            $c['recipientName'] = $c['recipient_name'] ?? '';
-            $c['usedBy'] = $c['used_by'] ?? null;
-            $c['usedAt'] = $c['used_at'] ?? null;
-            $c['blockedAt'] = $c['blocked_at'] ?? null;
-            $c['createdAt'] = $c['created_at'] ?? '';
+        // Codes VIP bloqués (pour recouper les droits d'accès)
+        $blockedStmt = $pdo->query("SELECT UPPER(code) FROM admin_codes WHERE status = 'BLOQUÉ'");
+        $blockedCodes = array_flip($blockedStmt->fetchAll(PDO::FETCH_COLUMN) ?: []);
+
+        // Codes Admin VIP : UNIQUEMENT pour l'administrateur authentifié
+        $adminCodes = [];
+        if ($isAdmin) {
+            $stmt = $pdo->query("SELECT * FROM admin_codes ORDER BY id DESC");
+            foreach ($stmt->fetchAll() as $c) {
+                $adminCodes[] = formatAdminCodeRow($c);
+            }
         }
 
-        // Commandes
-        $stmt = $pdo->query("SELECT * FROM orders ORDER BY created_at DESC");
-        $orders = $stmt->fetchAll();
-        foreach ($orders as &$o) {
-            $o['clientName'] = $o['client_name'] ?? '';
-            $o['clientEmail'] = $o['client_email'] ?? '';
-            $o['clientPhone'] = $o['client_phone'] ?? '';
-            $o['itemId'] = $o['item_id'] ?? '';
-            $o['itemTitle'] = $o['item_title'] ?? '';
-            $o['amount'] = (int)($o['amount'] ?? 0);
-            $o['code'] = $o['code'] ?? '';
-            $o['promoCode'] = $o['promo_code'] ?? null;
-            $o['discountAmount'] = (int)($o['discount_amount'] ?? 0);
-            $o['paymentMethod'] = $o['payment_method'] ?? '';
-            $o['status'] = $o['status'] ?? 'Actif';
-            $o['date'] = !empty($o['date']) ? $o['date'] : (isset($o['created_at']) ? date('d/m/Y, H:i', strtotime($o['created_at'])) : date('d/m/Y, H:i'));
-            $o['transactionId'] = $o['transaction_id'] ?? '';
+        // Commandes : toutes pour Admin, ou uniquement celles de l'e-mail connecté
+        $orders = [];
+        if ($isAdmin) {
+            $stmt = $pdo->query("SELECT * FROM orders ORDER BY created_at DESC");
+            foreach ($stmt->fetchAll() as $o) {
+                $orders[] = formatOrderRow($o);
+            }
+        } elseif (!empty($email)) {
+            $stmt = $pdo->prepare("SELECT * FROM orders WHERE LOWER(client_email) = ? AND (status IS NULL OR UPPER(status) != 'BLOQUÉ') ORDER BY created_at DESC");
+            $stmt->execute([$email]);
+            foreach ($stmt->fetchAll() as $o) {
+                $codeUpper = strtoupper(trim((string)($o['code'] ?? '')));
+                if ($codeUpper !== '' && isset($blockedCodes[$codeUpper])) {
+                    continue;
+                }
+                $orders[] = formatOrderRow($o);
+            }
         }
 
         // Tarifs & Prix d'origine barrés
-        $stmt = $pdo->prepare("SELECT setting_key, setting_value FROM settings WHERE setting_key IN ('formation_prices', 'formation_original_prices')");
-        $stmt->execute();
-        $settingsRows = $stmt->fetchAll(PDO::FETCH_KEY_PAIR);
+        $priceMap = getFormationPricesMap($pdo);
 
-        $prices = [
-            'livre-bd-storytelling' => 2500,
-            'livre-videos-ia' => 3100
-        ];
-        $originalPrices = [
-            'livre-bd-storytelling' => 5000,
-            'livre-videos-ia' => 6000
-        ];
-
-        if (!empty($settingsRows['formation_prices'])) {
-            $decodedPrices = json_decode($settingsRows['formation_prices'], true);
-            if (is_array($decodedPrices)) {
-                $prices = array_merge($prices, $decodedPrices);
-            }
-        }
-        if (!empty($settingsRows['formation_original_prices'])) {
-            $decodedOriginalPrices = json_decode($settingsRows['formation_original_prices'], true);
-            if (is_array($decodedOriginalPrices)) {
-                $originalPrices = array_merge($originalPrices, $decodedOriginalPrices);
-            }
-        }
-
-        // Formations débloquées pour l'email connecté (avec recoupement orders et codes VIP)
+        // Formations débloquées pour l'e-mail connecté (en excluant les codes révoqués/bloqués)
         $unlocked = [];
         if (!empty($email)) {
-            $stmt = $pdo->prepare("SELECT book_id FROM unlocked_books WHERE LOWER(email) = ?");
+            $stmt = $pdo->prepare("SELECT book_id, code FROM unlocked_books WHERE LOWER(email) = ?");
             $stmt->execute([$email]);
-            $unlocked1 = $stmt->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            $unlocked1 = [];
+            foreach ($stmt->fetchAll() as $row) {
+                $cUpper = strtoupper(trim((string)($row['code'] ?? '')));
+                if ($cUpper !== '' && isset($blockedCodes[$cUpper])) {
+                    continue;
+                }
+                $unlocked1[] = $row['book_id'];
+            }
 
-            $stmt2 = $pdo->prepare("SELECT item_id FROM orders WHERE LOWER(client_email) = ? AND (status IS NULL OR status != 'BLOQUÉ')");
+            $stmt2 = $pdo->prepare("SELECT item_id, code FROM orders WHERE LOWER(client_email) = ? AND (status IS NULL OR UPPER(status) != 'BLOQUÉ')");
             $stmt2->execute([$email]);
-            $unlocked2 = $stmt2->fetchAll(PDO::FETCH_COLUMN) ?: [];
+            $unlocked2 = [];
+            foreach ($stmt2->fetchAll() as $row) {
+                $cUpper = strtoupper(trim((string)($row['code'] ?? '')));
+                if ($cUpper !== '' && isset($blockedCodes[$cUpper])) {
+                    continue;
+                }
+                $unlocked2[] = $row['item_id'];
+            }
 
             $stmt3 = $pdo->prepare("SELECT item_id FROM admin_codes WHERE LOWER(used_by) = ? AND status = 'UTILISÉ'");
             $stmt3->execute([$email]);
@@ -183,12 +963,13 @@ switch ($action) {
             $merged = array_values(array_unique(array_filter(array_merge($unlocked1, $unlocked2, $unlocked3))));
             $unlocked = $merged;
 
-            // Assurer la persistance immédiate dans unlocked_books
+            // Assurer la persistance dans unlocked_books (compatible MySQL & SQLite)
+            $insertIgnore = insertIgnorePrefix($pdo);
             foreach ($merged as $bId) {
-                if (!in_array($bId, $unlocked1)) {
+                if (!in_array($bId, $unlocked1, true)) {
                     try {
-                        $ins = $pdo->prepare("INSERT IGNORE INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, 'AUTO_SYNC')");
-                        $ins->execute([$email, $bId, ($bId === 'livre-bd-storytelling' ? "L'Art du Storytelling & BD" : "Création de Vidéos Virales avec l'IA")]);
+                        $ins = $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, 'AUTO_SYNC')");
+                        $ins->execute([$email, $bId, getFormationTitleById($bId)]);
                     } catch (Exception $e) {}
                 }
             }
@@ -196,21 +977,70 @@ switch ($action) {
 
         echo json_encode([
             'success' => true,
+            'isAdmin' => $isAdmin,
             'promoters' => $promoters,
             'adminCodes' => $adminCodes,
             'orders' => $orders,
-            'prices' => $prices,
-            'originalPrices' => $originalPrices,
+            'prices' => $priceMap['prices'],
+            'originalPrices' => $priceMap['originalPrices'],
             'unlocked' => $unlocked
         ]);
         break;
 
     // -------------------------------------------------------------------------
-    // 2. Création d'un promoteur
+    // 1b. Validation publique d'un code promo (lecture seule)
+    // -------------------------------------------------------------------------
+    case 'validate_promo':
+        $code = strtoupper(trim((string)($_GET['code'] ?? $inputData['code'] ?? '')));
+        $bookId = trim((string)($_GET['bookId'] ?? $inputData['bookId'] ?? 'livre-bd-storytelling'));
+
+        if ($code === '') {
+            echo json_encode(['valid' => false, 'message' => 'Veuillez saisir un code promo.']);
+            exit();
+        }
+
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ?");
+        $stmt->execute([$code]);
+        $p = $stmt->fetch();
+
+        if (!$p) {
+            echo json_encode(['valid' => false, 'message' => "Ce code promo n'existe pas."]);
+            exit();
+        }
+        if (($p['status'] ?? 'ACTIF') === 'BLOQUÉ') {
+            echo json_encode(['valid' => false, 'message' => 'Ce code promo a été désactivé.']);
+            exit();
+        }
+        $targetBookId = $p['target_book_id'] ?? 'all';
+        if (!empty($targetBookId) && $targetBookId !== 'all' && $targetBookId !== $bookId) {
+            echo json_encode(['valid' => false, 'message' => "Ce code promo n'est pas valable pour cette formation."]);
+            exit();
+        }
+
+        $priceMap = getFormationPricesMap($pdo);
+        $basePrice = (int)($priceMap['prices'][$bookId] ?? ($bookId === 'livre-videos-ia' ? 3100 : 2500));
+        $reductionPct = max(1, min(90, (int)($p['reduction_pct'] ?? 20)));
+        $discountAmount = (int)round(($basePrice * $reductionPct) / 100);
+        $finalPrice = max(0, $basePrice - $discountAmount);
+
+        echo json_encode([
+            'valid' => true,
+            'promoter' => formatPublicPromoter($p),
+            'originalPrice' => $basePrice,
+            'reductionPct' => $reductionPct,
+            'discountAmount' => $discountAmount,
+            'finalPrice' => $finalPrice
+        ]);
+        break;
+
+    // -------------------------------------------------------------------------
+    // 2. Création d'un promoteur (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'create_promoter':
-        $code = strtoupper(trim($inputData['codePromo'] ?? ''));
-        if (empty($code)) {
+        requireAdminAuth($inputData);
+
+        $code = strtoupper(trim((string)($inputData['codePromo'] ?? '')));
+        if ($code === '') {
             echo json_encode(['success' => false, 'message' => 'Code promo requis.']);
             exit();
         }
@@ -222,10 +1052,10 @@ switch ($action) {
             exit();
         }
 
-        $id = $inputData['id'] ?? ('prom_' . time() . '_' . substr(md5(uniqid()), 0, 5));
-        $nom = trim($inputData['nom'] ?? '');
-        $prenom = trim($inputData['prenom'] ?? '');
-        $whatsapp = trim($inputData['whatsapp'] ?? '');
+        $id = $inputData['id'] ?? ('prom_' . time() . '_' . substr(md5(uniqid('', true)), 0, 5));
+        $nom = trim((string)($inputData['nom'] ?? ''));
+        $prenom = trim((string)($inputData['prenom'] ?? ''));
+        $whatsapp = trim((string)($inputData['whatsapp'] ?? ''));
         $targetBookId = $inputData['targetBookId'] ?? 'all';
         $reductionPct = max(1, min(90, (int)($inputData['reductionPct'] ?? 20)));
         $commissionPct = max(1, min(90, (int)($inputData['commissionPct'] ?? 50)));
@@ -245,9 +1075,12 @@ switch ($action) {
                 'prenom' => $prenom,
                 'codePromo' => $code,
                 'whatsapp' => $whatsapp,
+                'payoutPhone' => $whatsapp,
+                'email' => '',
                 'targetBookId' => $targetBookId,
                 'reductionPct' => $reductionPct,
                 'commissionPct' => $commissionPct,
+                'hasPassword' => false,
                 'status' => 'ACTIF',
                 'salesCount' => 0,
                 'totalEarned' => 0,
@@ -258,22 +1091,23 @@ switch ($action) {
         break;
 
     // -------------------------------------------------------------------------
-    // 2b. Mise à jour d'un promoteur (Code promo, pourcentages, infos)
+    // 2b. Mise à jour d'un promoteur (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'update_promoter':
-        $id = trim($inputData['promoterId'] ?? $inputData['id'] ?? '');
-        if (empty($id)) {
+        requireAdminAuth($inputData);
+
+        $id = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        if ($id === '') {
             echo json_encode(['success' => false, 'message' => 'Identifiant du promoteur requis.']);
             exit();
         }
 
-        $code = strtoupper(trim($inputData['codePromo'] ?? ''));
-        if (empty($code)) {
+        $code = strtoupper(trim((string)($inputData['codePromo'] ?? '')));
+        if ($code === '') {
             echo json_encode(['success' => false, 'message' => 'Le code promo ne peut pas être vide.']);
             exit();
         }
 
-        // Vérifier si le code promo est déjà utilisé par un AUTRE promoteur
         $stmt = $pdo->prepare("SELECT id FROM promoters WHERE UPPER(code_promo) = ? AND id != ?");
         $stmt->execute([$code, $id]);
         if ($stmt->fetch()) {
@@ -281,7 +1115,6 @@ switch ($action) {
             exit();
         }
 
-        // Vérifier existence
         $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ?");
         $stmt->execute([$id]);
         $existing = $stmt->fetch();
@@ -290,63 +1123,54 @@ switch ($action) {
             exit();
         }
 
-        $nom = isset($inputData['nom']) ? trim($inputData['nom']) : ($existing['nom'] ?? '');
-        $prenom = isset($inputData['prenom']) ? trim($inputData['prenom']) : ($existing['prenom'] ?? '');
-        $whatsapp = isset($inputData['whatsapp']) ? trim($inputData['whatsapp']) : ($existing['whatsapp'] ?? '');
+        $nom = isset($inputData['nom']) ? trim((string)$inputData['nom']) : ($existing['nom'] ?? '');
+        $prenom = isset($inputData['prenom']) ? trim((string)$inputData['prenom']) : ($existing['prenom'] ?? '');
+        $whatsapp = isset($inputData['whatsapp']) ? trim((string)$inputData['whatsapp']) : ($existing['whatsapp'] ?? '');
         $targetBookId = isset($inputData['targetBookId']) ? $inputData['targetBookId'] : ($existing['target_book_id'] ?? 'all');
         $reductionPct = max(1, min(90, (int)($inputData['reductionPct'] ?? $existing['reduction_pct'] ?? 20)));
         $commissionPct = max(1, min(90, (int)($inputData['commissionPct'] ?? $existing['commission_pct'] ?? 50)));
 
-        $stmt = $pdo->prepare("UPDATE promoters SET 
-            nom = ?, 
-            prenom = ?, 
-            code_promo = ?, 
-            whatsapp = ?, 
-            target_book_id = ?, 
-            reduction_pct = ?, 
-            commission_pct = ? 
+        $stmt = $pdo->prepare("UPDATE promoters SET
+            nom = ?,
+            prenom = ?,
+            code_promo = ?,
+            whatsapp = ?,
+            target_book_id = ?,
+            reduction_pct = ?,
+            commission_pct = ?
             WHERE id = ?");
         $stmt->execute([$nom, $prenom, $code, $whatsapp, $targetBookId, $reductionPct, $commissionPct, $id]);
 
-        // Retourner le promoteur mis à jour
         $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ?");
         $stmt->execute([$id]);
         $updated = $stmt->fetch();
-        if ($updated) {
-            $updated['reductionPct'] = (int)($updated['reduction_pct'] ?? $reductionPct);
-            $updated['commissionPct'] = (int)($updated['commission_pct'] ?? $commissionPct);
-            $updated['codePromo'] = $updated['code_promo'] ?? $code;
-            $updated['targetBookId'] = $updated['target_book_id'] ?? $targetBookId;
-            $updated['salesCount'] = (int)($updated['sales_count'] ?? 0);
-            $updated['totalEarned'] = (int)($updated['total_earned'] ?? 0);
-            $updated['email'] = $updated['email'] ?? '';
-            $updated['payoutPhone'] = $updated['payout_phone'] ?? $updated['whatsapp'] ?? '';
-            $updated['passwordSetAt'] = $updated['password_set_at'] ?? '';
-            $updated['salesHistory'] = json_decode($updated['sales_history'] ?? '[]', true) ?: [];
-        }
 
         echo json_encode([
             'success' => true,
             'message' => 'Promoteur et code promo mis à jour avec succès.',
-            'promoter' => $updated
+            'promoter' => $updated ? formatPrivatePromoter($updated) : null
         ]);
         break;
 
     // -------------------------------------------------------------------------
-    // 3. Suppression d'un promoteur
+    // 3. Suppression d'un promoteur (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'delete_promoter':
-        $id = $inputData['promoterId'] ?? $inputData['id'] ?? '';
+        requireAdminAuth($inputData);
+
+        $id = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
         $stmt = $pdo->prepare("DELETE FROM promoters WHERE id = ?");
         $stmt->execute([$id]);
         echo json_encode(['success' => true]);
         break;
 
     // -------------------------------------------------------------------------
-    // 4. Activer / Bloquer un promoteur
+    // 4. Activer / Bloquer un promoteur (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'toggle_promoter_status':
-        $id = $inputData['promoterId'] ?? $inputData['id'] ?? '';
+        requireAdminAuth($inputData);
+
+        $id = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
         $stmt = $pdo->prepare("SELECT status FROM promoters WHERE id = ?");
         $stmt->execute([$id]);
         $row = $stmt->fetch();
@@ -361,224 +1185,388 @@ switch ($action) {
         break;
 
     // -------------------------------------------------------------------------
-    // 4b. Définition ou mise à jour sécurisée du mot de passe du promoteur
+    // 4a. Informations publiques d'identification d'un promoteur (sans données sensibles)
     // -------------------------------------------------------------------------
-    // 4b. Définition ou mise à jour sécurisée du mot de passe du promoteur
+    case 'get_promoter_public':
+        $promoterId = trim((string)($_GET['id'] ?? $inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $codePromo = strtoupper(trim((string)($_GET['code'] ?? $_GET['promo'] ?? $inputData['codePromo'] ?? $inputData['code'] ?? '')));
+
+        if ($promoterId === '' && $codePromo === '') {
+            echo json_encode(['success' => false, 'message' => 'Code ou identifiant partenaire requis.']);
+            exit();
+        }
+
+        $p = null;
+        if ($promoterId !== '') {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? LIMIT 1");
+            $stmt->execute([$promoterId]);
+            $p = $stmt->fetch();
+        }
+        if (!$p && $codePromo !== '') {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ? LIMIT 1");
+            $stmt->execute([$codePromo]);
+            $p = $stmt->fetch();
+        }
+
+        if (!$p) {
+            echo json_encode(['success' => false, 'message' => 'Compte promoteur introuvable.']);
+            exit();
+        }
+
+        echo json_encode([
+            'success' => true,
+            'promoter' => formatPromoterAuthInfo($p)
+        ]);
+        break;
+
+    // -------------------------------------------------------------------------
+    // 4a-bis. Connexion sécurisée d'un promoteur (mot de passe vérifié côté serveur)
+    // -------------------------------------------------------------------------
+    case 'promoter_login':
+        $promoterId = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $codePromo = strtoupper(trim((string)($inputData['codePromo'] ?? $inputData['code'] ?? '')));
+        $password = trim((string)($inputData['password'] ?? ''));
+
+        if (($promoterId === '' && $codePromo === '') || $password === '') {
+            echo json_encode(['success' => false, 'message' => 'Identifiant et mot de passe requis.']);
+            exit();
+        }
+
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? OR UPPER(code_promo) = ? OR UPPER(code_promo) = ? LIMIT 1");
+        $stmt->execute([$promoterId, strtoupper($promoterId), $codePromo]);
+        $p = $stmt->fetch();
+
+        if (!$p) {
+            echo json_encode(['success' => false, 'message' => 'Compte promoteur introuvable.']);
+            exit();
+        }
+        if (($p['status'] ?? 'ACTIF') === 'BLOQUÉ') {
+            echo json_encode(['success' => false, 'message' => "Ce compte promoteur a été bloqué par l'administration."]);
+            exit();
+        }
+        $storedPwd = trim((string)($p['password'] ?? ''));
+        if ($storedPwd === '') {
+            echo json_encode(['success' => false, 'needsSetup' => true, 'message' => "Vous devez d'abord créer votre mot de passe."]);
+            exit();
+        }
+        if (!verifyPasswordCompatible($password, $storedPwd)) {
+            echo json_encode(['success' => false, 'message' => 'Mot de passe incorrect.']);
+            exit();
+        }
+
+        // Migration transparente vers password_hash si ancien mot de passe en clair
+        if (isLegacyPlaintextPassword($storedPwd)) {
+            try {
+                $hashed = password_hash($password, PASSWORD_DEFAULT);
+                $up = $pdo->prepare("UPDATE promoters SET password = ? WHERE id = ?");
+                $up->execute([$hashed, $p['id']]);
+            } catch (Exception $e) {}
+        }
+
+        $token = generateSignedToken('promoter', $p['id'], 2592000); // 30 jours
+        echo json_encode([
+            'success' => true,
+            'promoterToken' => $token,
+            'promoter' => formatPrivatePromoter($p)
+        ]);
+        break;
+
+    // -------------------------------------------------------------------------
+    // 4a-ter. Rafraîchissement authentifié de l'espace promoteur (gains & historique live)
+    // -------------------------------------------------------------------------
+    case 'get_promoter_me':
+        $authPromoterId = getAuthenticatedPromoterId($inputData);
+        if (!$authPromoterId) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'authRequired' => true, 'message' => 'Session promoteur expirée.']);
+            exit();
+        }
+
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? LIMIT 1");
+        $stmt->execute([$authPromoterId]);
+        $p = $stmt->fetch();
+
+        if (!$p) {
+            echo json_encode(['success' => false, 'message' => 'Compte promoteur introuvable.']);
+            exit();
+        }
+        if (($p['status'] ?? 'ACTIF') === 'BLOQUÉ') {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'blocked' => true, 'message' => "Ce compte promoteur est actuellement bloqué par l'administration."]);
+            exit();
+        }
+
+        echo json_encode([
+            'success' => true,
+            'promoter' => formatPrivatePromoter($p)
+        ]);
+        break;
+
+    // -------------------------------------------------------------------------
+    // 4b. Définition initiale ou mise à jour sécurisée du mot de passe promoteur
     // -------------------------------------------------------------------------
     case 'set_promoter_password':
-        $promoterId = trim($inputData['promoterId'] ?? $inputData['id'] ?? '');
-        $codePromo = strtoupper(trim($inputData['codePromo'] ?? $inputData['code'] ?? ''));
-        $password = trim($inputData['password'] ?? '');
-        $email = strtolower(trim($inputData['email'] ?? ''));
-        $payoutPhone = trim($inputData['payoutPhone'] ?? $inputData['payout_phone'] ?? '');
+        $promoterId = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $codePromo = strtoupper(trim((string)($inputData['codePromo'] ?? $inputData['code'] ?? '')));
+        $password = trim((string)($inputData['password'] ?? ''));
+        $email = strtolower(trim((string)($inputData['email'] ?? '')));
+        $payoutPhone = trim((string)($inputData['payoutPhone'] ?? $inputData['payout_phone'] ?? ''));
 
-        if ((empty($promoterId) && empty($codePromo)) || empty($password)) {
+        if (($promoterId === '' && $codePromo === '') || $password === '') {
             echo json_encode(['success' => false, 'error' => 'Identifiant et mot de passe requis.']);
-            exit;
+            exit();
+        }
+        if (strlen($password) < 4) {
+            echo json_encode(['success' => false, 'error' => 'Le mot de passe doit comporter au moins 4 caractères.']);
+            exit();
         }
 
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? OR UPPER(code_promo) = ? OR UPPER(code_promo) = ? LIMIT 1");
+        $stmt->execute([$promoterId, strtoupper($promoterId), $codePromo]);
+        $existing = $stmt->fetch();
+
+        if (!$existing) {
+            echo json_encode(['success' => false, 'error' => 'Compte promoteur introuvable.']);
+            exit();
+        }
+        if (($existing['status'] ?? 'ACTIF') === 'BLOQUÉ' && !isAdminAuthenticated($inputData)) {
+            echo json_encode(['success' => false, 'error' => "Ce compte promoteur est actuellement bloqué par l'administration."]);
+            exit();
+        }
+
+        // Sécurité : autorisé uniquement si 1ère configuration (aucun mot de passe défini), OU promoteur authentifié, OU admin
+        $hasExistingPassword = !empty(trim((string)($existing['password'] ?? '')));
+        $authPromoterId = getAuthenticatedPromoterId($inputData);
+        $isAuthorized = !$hasExistingPassword
+            || isAdminAuthenticated($inputData)
+            || ($authPromoterId !== null && $authPromoterId === $existing['id']);
+
+        if (!$isAuthorized) {
+            http_response_code(403);
+            echo json_encode([
+                'success' => false,
+                'error' => "Ce compte possède déjà un mot de passe. Utilisez la connexion ou la récupération officielle."
+            ]);
+            exit();
+        }
+
+        $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
         $now = date('d/m/Y, H:i');
-        $stmt = $pdo->prepare("UPDATE promoters SET 
-            password = ?, 
-            password_set_at = ?, 
-            email = CASE WHEN ? != '' THEN ? ELSE email END, 
-            payout_phone = CASE WHEN ? != '' THEN ? ELSE payout_phone END, 
-            whatsapp = CASE WHEN ? != '' THEN ? ELSE whatsapp END 
-            WHERE id = ? OR UPPER(code_promo) = UPPER(?) OR UPPER(code_promo) = UPPER(?)");
+
+        $stmt = $pdo->prepare("UPDATE promoters SET
+            password = ?,
+            password_set_at = ?,
+            email = CASE WHEN ? != '' THEN ? ELSE email END,
+            payout_phone = CASE WHEN ? != '' THEN ? ELSE payout_phone END,
+            whatsapp = CASE WHEN ? != '' THEN ? ELSE whatsapp END,
+            reset_code = NULL,
+            reset_code_expires_at = NULL
+            WHERE id = ?");
         $stmt->execute([
-            $password, 
-            $now, 
-            $email, $email, 
-            $payoutPhone, $payoutPhone, 
-            $payoutPhone, $payoutPhone, 
-            $promoterId, $promoterId, $codePromo
+            $hashedPassword,
+            $now,
+            $email, $email,
+            $payoutPhone, $payoutPhone,
+            $payoutPhone, $payoutPhone,
+            $existing['id']
         ]);
 
-        // Retourner le promoteur mis à jour
-        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? OR UPPER(code_promo) = UPPER(?) OR UPPER(code_promo) = UPPER(?)");
-        $stmt->execute([$promoterId, $promoterId, $codePromo]);
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ?");
+        $stmt->execute([$existing['id']]);
         $p = $stmt->fetch();
-        if ($p) {
-            $phone = !empty($p['whatsapp']) ? $p['whatsapp'] : (!empty($p['payout_phone']) ? $p['payout_phone'] : '');
-            $p['reductionPct'] = (int)($p['reduction_pct'] ?? 20);
-            $p['commissionPct'] = (int)($p['commission_pct'] ?? 50);
-            $p['codePromo'] = $p['code_promo'] ?? '';
-            $p['targetBookId'] = $p['target_book_id'] ?? 'all';
-            $p['salesCount'] = (int)($p['sales_count'] ?? 0);
-            $p['totalEarned'] = (int)($p['total_earned'] ?? 0);
-            $p['email'] = $p['email'] ?? '';
-            $p['whatsapp'] = $phone;
-            $p['payoutPhone'] = $phone;
-            $p['password'] = $password;
-            $p['hasPassword'] = true;
-            $p['passwordSetAt'] = $p['password_set_at'] ?? $now;
-            $p['salesHistory'] = json_decode($p['sales_history'] ?? '[]', true) ?: [];
-        }
 
-        echo json_encode(['success' => true, 'promoter' => $p]);
-        exit;
+        $token = generateSignedToken('promoter', $existing['id'], 2592000);
+        echo json_encode([
+            'success' => true,
+            'promoterToken' => $token,
+            'promoter' => $p ? formatPrivatePromoter($p) : null
+        ]);
+        exit();
 
-    // Réinitialisation ou modification du mot de passe par l'administrateur
+    // Réinitialisation ou modification du mot de passe d'un promoteur par l'administrateur
     case 'admin_reset_promoter_password':
-        $promoterId = trim($inputData['promoterId'] ?? $inputData['id'] ?? '');
-        $codePromo = strtoupper(trim($inputData['codePromo'] ?? $inputData['code'] ?? ''));
-        $newPassword = trim($inputData['password'] ?? '');
-        if (empty($promoterId) && empty($codePromo)) {
+        requireAdminAuth($inputData);
+
+        $promoterId = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $codePromo = strtoupper(trim((string)($inputData['codePromo'] ?? $inputData['code'] ?? '')));
+        $newPassword = trim((string)($inputData['password'] ?? ''));
+        if ($promoterId === '' && $codePromo === '') {
             echo json_encode(['success' => false, 'error' => 'Identifiant promoteur requis.']);
-            exit;
+            exit();
         }
-        if (empty($newPassword)) {
-            // Remise à zéro : le compte redevient "En attente" et le promoteur configurera son mot de passe à sa prochaine visite
-            $stmt = $pdo->prepare("UPDATE promoters SET password = NULL, password_set_at = NULL, reset_code = NULL, reset_code_expires_at = NULL WHERE id = ? OR UPPER(code_promo) = UPPER(?) OR UPPER(code_promo) = UPPER(?)");
-            $stmt->execute([$promoterId, $promoterId, $codePromo]);
+        if ($newPassword === '') {
+            $stmt = $pdo->prepare("UPDATE promoters SET password = '', password_set_at = NULL, reset_code = NULL, reset_code_expires_at = NULL WHERE id = ? OR UPPER(code_promo) = ? OR UPPER(code_promo) = ?");
+            $stmt->execute([$promoterId, strtoupper($promoterId), $codePromo]);
         } else {
+            if (strlen($newPassword) < 4) {
+                echo json_encode(['success' => false, 'error' => 'Le mot de passe doit comporter au moins 4 caractères.']);
+                exit();
+            }
             $now = date('d/m/Y, H:i');
-            $stmt = $pdo->prepare("UPDATE promoters SET password = ?, password_set_at = ?, reset_code = NULL, reset_code_expires_at = NULL WHERE id = ? OR UPPER(code_promo) = UPPER(?) OR UPPER(code_promo) = UPPER(?)");
-            $stmt->execute([$newPassword, $now, $promoterId, $promoterId, $codePromo]);
+            $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
+            $stmt = $pdo->prepare("UPDATE promoters SET password = ?, password_set_at = ?, reset_code = NULL, reset_code_expires_at = NULL WHERE id = ? OR UPPER(code_promo) = ? OR UPPER(code_promo) = ?");
+            $stmt->execute([$hashed, $now, $promoterId, strtoupper($promoterId), $codePromo]);
         }
         echo json_encode(['success' => true]);
-        exit;
+        exit();
 
     // -------------------------------------------------------------------------
-    // 4c. Mise à jour profil de retrait (Gmail de récupération + Numéro Mobile Money)
+    // 4c. Mise à jour profil de retrait (Promoteur authentifié ou Admin)
     // -------------------------------------------------------------------------
     case 'update_promoter_profile':
-        $promoterId = trim($inputData['promoterId'] ?? $inputData['id'] ?? '');
-        $codePromo = strtoupper(trim($inputData['codePromo'] ?? $inputData['code'] ?? ''));
-        $email = strtolower(trim($inputData['email'] ?? ''));
-        $payoutPhone = trim($inputData['payoutPhone'] ?? $inputData['payout_phone'] ?? '');
+        $promoterId = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $codePromo = strtoupper(trim((string)($inputData['codePromo'] ?? $inputData['code'] ?? '')));
+        $email = strtolower(trim((string)($inputData['email'] ?? '')));
+        $payoutPhone = trim((string)($inputData['payoutPhone'] ?? $inputData['payout_phone'] ?? ''));
 
-        if (empty($promoterId) && empty($codePromo)) {
+        if ($promoterId === '' && $codePromo === '') {
             echo json_encode(['success' => false, 'error' => 'Identifiant requis.']);
-            exit;
+            exit();
         }
 
-        $stmt = $pdo->prepare("UPDATE promoters SET email = CASE WHEN ? != '' THEN ? ELSE email END, payout_phone = CASE WHEN ? != '' THEN ? ELSE payout_phone END, whatsapp = CASE WHEN ? != '' THEN ? ELSE whatsapp END WHERE id = ? OR UPPER(code_promo) = UPPER(?) OR UPPER(code_promo) = UPPER(?)");
-        $stmt->execute([$email, $email, $payoutPhone, $payoutPhone, $payoutPhone, $payoutPhone, $promoterId, $promoterId, $codePromo]);
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? OR UPPER(code_promo) = ? OR UPPER(code_promo) = ? LIMIT 1");
+        $stmt->execute([$promoterId, strtoupper($promoterId), $codePromo]);
+        $existing = $stmt->fetch();
+        if (!$existing) {
+            echo json_encode(['success' => false, 'error' => 'Compte promoteur introuvable.']);
+            exit();
+        }
+
+        $authPromoterId = getAuthenticatedPromoterId($inputData);
+        if (!isAdminAuthenticated($inputData) && $authPromoterId !== $existing['id']) {
+            http_response_code(401);
+            echo json_encode(['success' => false, 'authRequired' => true, 'error' => 'Authentification requise.']);
+            exit();
+        }
+
+        $stmt = $pdo->prepare("UPDATE promoters SET
+            email = CASE WHEN ? != '' THEN ? ELSE email END,
+            payout_phone = CASE WHEN ? != '' THEN ? ELSE payout_phone END,
+            whatsapp = CASE WHEN ? != '' THEN ? ELSE whatsapp END
+            WHERE id = ?");
+        $stmt->execute([$email, $email, $payoutPhone, $payoutPhone, $payoutPhone, $payoutPhone, $existing['id']]);
 
         echo json_encode(['success' => true]);
-        exit;
+        exit();
 
     // -------------------------------------------------------------------------
-    // 4d. Identification et validation directe d'un promoteur par son compte Google
+    // 4d. Identification et récupération directe d'un promoteur via Google OAuth vérifié
     // -------------------------------------------------------------------------
     case 'find_promoter_by_google':
-        $email = strtolower(trim($inputData['email'] ?? ''));
-        $codePromo = strtoupper(trim($inputData['codePromo'] ?? $inputData['promo'] ?? ''));
-        if (empty($email)) {
-            echo json_encode(['success' => false, 'error' => "Adresse Gmail requise."]);
-            exit;
+        $accessToken = trim((string)($inputData['accessToken'] ?? ''));
+        $codePromo = strtoupper(trim((string)($inputData['codePromo'] ?? $inputData['promo'] ?? '')));
+
+        if ($accessToken === '') {
+            echo json_encode(['success' => false, 'error' => 'Jeton de vérification Google requis.']);
+            exit();
         }
 
-        // 1. Chercher si un promoteur possède déjà cette adresse Gmail
-        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE LOWER(email) = ?");
-        $stmt->execute([$email]);
-        $p = $stmt->fetch();
+        // Vérification réelle du jeton auprès des serveurs officiels Google
+        $email = verifyGoogleAccessToken($accessToken);
+        if (empty($email)) {
+            echo json_encode(['success' => false, 'error' => "Impossible de vérifier votre session Google. Veuillez réessayer."]);
+            exit();
+        }
 
-        // 2. Si non trouvé par email, mais un code promo spécifique est fourni
-        if (!$p && !empty($codePromo)) {
-            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ?");
+        $p = null;
+        if ($codePromo !== '') {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ? LIMIT 1");
             $stmt->execute([$codePromo]);
             $candidate = $stmt->fetch();
-            if ($candidate && (empty($candidate['email']) || strtolower(trim($candidate['email'])) === $email)) {
-                $stmt = $pdo->prepare("UPDATE promoters SET email = ? WHERE id = ?");
-                $stmt->execute([$email, $candidate['id']]);
-                $candidate['email'] = $email;
-                $p = $candidate;
+            if ($candidate) {
+                $candidateEmail = strtolower(trim((string)($candidate['email'] ?? '')));
+                if ($candidateEmail === $email) {
+                    $p = $candidate;
+                } elseif ($candidateEmail === '' && empty(trim((string)($candidate['password'] ?? '')))) {
+                    // Première association uniquement si le compte n'avait ni email ni mot de passe
+                    $up = $pdo->prepare("UPDATE promoters SET email = ? WHERE id = ?");
+                    $up->execute([$email, $candidate['id']]);
+                    $candidate['email'] = $email;
+                    $p = $candidate;
+                }
             }
         }
 
         if (!$p) {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE LOWER(email) = ? LIMIT 1");
+            $stmt->execute([$email]);
+            $p = $stmt->fetch();
+        }
+
+        if (!$p) {
             echo json_encode([
-                'success' => false, 
+                'success' => false,
                 'error' => "Ce compte Google ({$email}) n'est associé à aucun compte promoteur officiel."
             ]);
-            exit;
+            exit();
         }
 
-        if ($p['status'] === 'BLOQUÉ') {
+        if (($p['status'] ?? 'ACTIF') === 'BLOQUÉ') {
             echo json_encode([
-                'success' => false, 
+                'success' => false,
                 'error' => "Ce compte promoteur est actuellement bloqué par l'administration."
             ]);
-            exit;
+            exit();
         }
 
-        $phone = !empty($p['whatsapp']) ? $p['whatsapp'] : (!empty($p['payout_phone']) ? $p['payout_phone'] : '');
-        $promoterData = [
-            'id' => $p['id'],
-            'prenom' => $p['prenom'],
-            'nom' => $p['nom'],
-            'codePromo' => $p['code_promo'],
-            'reductionPct' => (int)($p['reduction_pct'] ?? 20),
-            'commissionPct' => (int)($p['commission_pct'] ?? 50),
-            'targetBookId' => $p['target_book_id'] ?? 'all',
-            'salesCount' => (int)($p['sales_count'] ?? 0),
-            'totalEarned' => (int)($p['total_earned'] ?? 0),
-            'email' => $p['email'],
-            'whatsapp' => $phone,
-            'payoutPhone' => $phone,
-            'password' => $p['password'],
-            'status' => $p['status'] ?? 'ACTIF',
-            'salesHistory' => json_decode($p['sales_history'] ?? '[]', true) ?: []
-        ];
-
+        $token = generateSignedToken('promoter', $p['id'], 2592000);
         echo json_encode([
             'success' => true,
-            'promoter' => $promoterData
+            'promoterToken' => $token,
+            'promoter' => formatPrivatePromoter($p)
         ]);
-        exit;
+        exit();
 
     // -------------------------------------------------------------------------
-    // 4d. Envoi d'un code de confirmation par e-mail à l'adresse Gmail du promoteur
+    // 4e. Envoi d'un code de confirmation par e-mail au Gmail du promoteur
     // -------------------------------------------------------------------------
     case 'send_promoter_reset_code':
-        $promoterId = $inputData['promoterId'] ?? $inputData['id'] ?? '';
-        $promoCode = strtoupper(trim($inputData['codePromo'] ?? $inputData['promo'] ?? ''));
-        $email = strtolower(trim($inputData['email'] ?? ''));
+        $promoterId = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $promoCode = strtoupper(trim((string)($inputData['codePromo'] ?? $inputData['promo'] ?? '')));
+        $email = strtolower(trim((string)($inputData['email'] ?? '')));
 
-        // Trouver le promoteur
         $promoter = null;
-        if (!empty($promoterId)) {
-            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ?");
+        if ($promoterId !== '') {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? LIMIT 1");
             $stmt->execute([$promoterId]);
             $promoter = $stmt->fetch();
         }
-        if (!$promoter && !empty($promoCode)) {
-            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ?");
+        if (!$promoter && $promoCode !== '') {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ? LIMIT 1");
             $stmt->execute([$promoCode]);
             $promoter = $stmt->fetch();
         }
-        if (!$promoter && !empty($email)) {
-            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE LOWER(email) = ?");
+        if (!$promoter && $email !== '') {
+            $stmt = $pdo->prepare("SELECT * FROM promoters WHERE LOWER(email) = ? LIMIT 1");
             $stmt->execute([$email]);
             $promoter = $stmt->fetch();
         }
 
         if (!$promoter) {
             echo json_encode(['success' => false, 'error' => 'Compte promoteur introuvable.']);
-            exit;
+            exit();
+        }
+        if (($promoter['status'] ?? 'ACTIF') === 'BLOQUÉ') {
+            echo json_encode(['success' => false, 'error' => "Ce compte promoteur est actuellement bloqué par l'administration."]);
+            exit();
         }
 
-        $targetEmail = strtolower(trim($promoter['email'] ?? ''));
-        if (empty($targetEmail) || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
+        $targetEmail = strtolower(trim((string)($promoter['email'] ?? '')));
+        if ($targetEmail === '' || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
             echo json_encode([
-                'success' => false, 
+                'success' => false,
                 'error' => "Aucune adresse Gmail n'est enregistrée pour ce promoteur. Veuillez contacter Mr Ben."
             ]);
-            exit;
+            exit();
         }
 
-        // Code à 6 chiffres sécurisé
         $code = strval(random_int(100000, 999999));
         $expiresAt = date('Y-m-d H:i:s', strtotime('+15 minutes'));
 
-        // Sauvegarde immédiate dans la base de données
         $stmt = $pdo->prepare("UPDATE promoters SET reset_code = ?, reset_code_expires_at = ? WHERE id = ?");
         $stmt->execute([$code, $expiresAt, $promoter['id']]);
 
-        // Préparation du courriel professionnel
-        $prenom = htmlspecialchars($promoter['prenom'] ?: 'Partenaire');
+        $prenom = htmlspecialchars($promoter['prenom'] ?: 'Partenaire', ENT_QUOTES, 'UTF-8');
         $subject = "Mr Ben — Code de confirmation : {$code}";
 
         $htmlMessage = '
@@ -627,130 +1615,119 @@ switch ($action) {
         </body>
         </html>';
 
-        // Envoi réel via SMTP sécurisé (Hostinger / Gmail)
         $mailRes = sendSmtpMail($targetEmail, $subject, $htmlMessage);
-        $mailSuccess = !empty($mailRes['success']);
-
-        if (!$mailSuccess) {
+        if (empty($mailRes['success'])) {
             $errDetail = $mailRes['error'] ?? "Impossible d'acheminer le courriel.";
             echo json_encode([
                 'success' => false,
                 'error' => "Échec de l'envoi du code par e-mail : {$errDetail}"
             ]);
-            exit;
+            exit();
         }
-
-        // Masquer l'adresse pour l'affichage (ex: be***@gmail.com)
-        $emailParts = explode('@', $targetEmail);
-        $userPart = $emailParts[0];
-        $maskedUser = strlen($userPart) <= 2 ? $userPart : substr($userPart, 0, 2) . str_repeat('*', max(2, strlen($userPart) - 2));
-        $maskedEmail = $maskedUser . '@' . ($emailParts[1] ?? 'gmail.com');
 
         echo json_encode([
             'success' => true,
-            'message' => "Un code de confirmation a été envoyé sur votre adresse Gmail.",
-            'maskedEmail' => $maskedEmail,
+            'message' => 'Un code de confirmation a été envoyé sur votre adresse Gmail.',
+            'maskedEmail' => maskEmailAddress($targetEmail),
             'mailSent' => true
         ]);
-        exit;
+        exit();
 
-    // Action de test de la configuration SMTP
+    // Test SMTP (Admin uniquement)
     case 'test_smtp':
-        $to = $inputData['to'] ?? $_GET['to'] ?? '';
-        if (empty($to) || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        requireAdminAuth($inputData);
+
+        $to = trim((string)($inputData['to'] ?? $_GET['to'] ?? ''));
+        if ($to === '' || !filter_var($to, FILTER_VALIDATE_EMAIL)) {
             echo json_encode(['success' => false, 'error' => "Veuillez fournir une adresse email valide dans 'to'."]);
-            exit;
+            exit();
         }
         $testSubject = "Mr Ben — Test de configuration SMTP";
         $testMsg = "<h1>Test SMTP Réussi !</h1><p>Votre serveur SMTP Mr Ben fonctionne parfaitement.</p>";
-        $res = sendSmtpMail($to, $testSubject, $testMsg);
-        echo json_encode($res);
-        exit;
+        echo json_encode(sendSmtpMail($to, $testSubject, $testMsg));
+        exit();
 
     // -------------------------------------------------------------------------
-    // 4e. Vérification du code reçu et enregistrement du nouveau mot de passe
+    // 4f. Vérification du code reçu par e-mail et mise à jour du mot de passe
     // -------------------------------------------------------------------------
     case 'verify_promoter_reset_code':
-        $promoterId = $inputData['promoterId'] ?? $inputData['id'] ?? '';
-        $code = trim($inputData['code'] ?? '');
-        $newPassword = trim($inputData['newPassword'] ?? $inputData['password'] ?? '');
+        $promoterId = trim((string)($inputData['promoterId'] ?? $inputData['id'] ?? ''));
+        $code = trim((string)($inputData['code'] ?? ''));
+        $newPassword = trim((string)($inputData['newPassword'] ?? $inputData['password'] ?? ''));
 
-        if (empty($promoterId) || empty($code) || empty($newPassword)) {
+        if ($promoterId === '' || $code === '' || $newPassword === '') {
             echo json_encode(['success' => false, 'error' => 'Veuillez saisir le code et votre nouveau mot de passe.']);
-            exit;
+            exit();
         }
-
         if (strlen($newPassword) < 4) {
             echo json_encode(['success' => false, 'error' => 'Le mot de passe doit comporter au moins 4 caractères.']);
-            exit;
+            exit();
         }
 
-        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ?");
+        $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ? LIMIT 1");
         $stmt->execute([$promoterId]);
         $promoter = $stmt->fetch();
 
         if (!$promoter) {
             echo json_encode(['success' => false, 'error' => 'Compte promoteur introuvable.']);
-            exit;
+            exit();
+        }
+        if (($promoter['status'] ?? 'ACTIF') === 'BLOQUÉ') {
+            echo json_encode(['success' => false, 'error' => "Ce compte promoteur est actuellement bloqué par l'administration."]);
+            exit();
         }
 
-        $savedCode = trim($promoter['reset_code'] ?? '');
+        $savedCode = trim((string)($promoter['reset_code'] ?? ''));
         $expiresAt = $promoter['reset_code_expires_at'] ?? '';
 
-        if (empty($savedCode) || $savedCode !== $code) {
+        if ($savedCode === '' || !hash_equals($savedCode, $code)) {
             echo json_encode(['success' => false, 'error' => 'Code de confirmation incorrect. Vérifiez vos e-mails.']);
-            exit;
+            exit();
         }
-
         if (!empty($expiresAt) && strtotime($expiresAt) < time()) {
             echo json_encode(['success' => false, 'error' => 'Ce code a expiré (plus de 15 min). Veuillez en demander un nouveau.']);
-            exit;
+            exit();
         }
 
-        // Succès : mise à jour du mot de passe dans la DB et effacement du code
         $now = date('d/m/Y, H:i');
+        $hashed = password_hash($newPassword, PASSWORD_DEFAULT);
         $stmt = $pdo->prepare("UPDATE promoters SET password = ?, password_set_at = ?, reset_code = NULL, reset_code_expires_at = NULL WHERE id = ?");
-        $stmt->execute([$newPassword, $now, $promoterId]);
+        $stmt->execute([$hashed, $now, $promoterId]);
 
-        // Recharger le profil complet
         $stmt = $pdo->prepare("SELECT * FROM promoters WHERE id = ?");
         $stmt->execute([$promoterId]);
         $p = $stmt->fetch();
-        if ($p) {
-            $p['reductionPct'] = (int)($p['reduction_pct'] ?? 20);
-            $p['commissionPct'] = (int)($p['commission_pct'] ?? 50);
-            $p['codePromo'] = $p['code_promo'] ?? '';
-            $p['targetBookId'] = $p['target_book_id'] ?? 'all';
-            $p['salesCount'] = (int)($p['sales_count'] ?? 0);
-            $p['totalEarned'] = (int)($p['total_earned'] ?? 0);
-            $p['email'] = $p['email'] ?? '';
-            $p['payoutPhone'] = $p['payout_phone'] ?? $p['whatsapp'] ?? '';
-            $p['passwordSetAt'] = $p['password_set_at'] ?? '';
-            $p['salesHistory'] = json_decode($p['sales_history'] ?? '[]', true) ?: [];
-        }
 
+        $token = generateSignedToken('promoter', $promoterId, 2592000);
         echo json_encode([
             'success' => true,
             'message' => 'Mot de passe mis à jour avec succès !',
-            'promoter' => $p
+            'promoterToken' => $token,
+            'promoter' => $p ? formatPrivatePromoter($p) : null
         ]);
-        exit;
+        exit();
 
     // -------------------------------------------------------------------------
-    // 5. Création d'un code d'accès gratuit VIP par Mr Ben
+    // 5. Création d'un code d'accès gratuit VIP par Mr Ben (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'create_admin_code':
-        $code = strtoupper(trim($inputData['code'] ?? ''));
-        $itemId = $inputData['itemId'] ?? 'livre-bd-storytelling';
-        $itemTitle = $inputData['itemTitle'] ?? '';
-        $recipientName = trim($inputData['recipientName'] ?? 'Bénéficiaire Privilégié');
+        requireAdminAuth($inputData);
+
+        $code = strtoupper(trim((string)($inputData['code'] ?? '')));
+        $itemId = trim((string)($inputData['itemId'] ?? 'livre-bd-storytelling'));
+        $itemTitle = trim((string)($inputData['itemTitle'] ?? getFormationTitleById($itemId)));
+        $recipientName = trim((string)($inputData['recipientName'] ?? 'Bénéficiaire Privilégié'));
         $id = $inputData['id'] ?? ('code-' . time());
         $createdAt = $inputData['createdAt'] ?? date('d/m/Y, H:i');
+
+        if ($code === '') {
+            echo json_encode(['success' => false, 'message' => 'Code requis.']);
+            exit();
+        }
 
         $stmt = $pdo->prepare("INSERT INTO admin_codes (
             id, code, item_id, item_title, recipient_name, status, created_at
         ) VALUES (?, ?, ?, ?, ?, 'DISPONIBLE', ?)");
-
         $stmt->execute([$id, $code, $itemId, $itemTitle, $recipientName, $createdAt]);
 
         echo json_encode([
@@ -768,199 +1745,380 @@ switch ($action) {
         break;
 
     // -------------------------------------------------------------------------
-    // 6. Bloquer / Débloquer un code d'accès
+    // 6. Bloquer / Débloquer / Supprimer un code VIP (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'block_admin_code':
-        $codeId = $inputData['codeId'] ?? $inputData['id'] ?? '';
+        requireAdminAuth($inputData);
+
+        $codeId = trim((string)($inputData['codeId'] ?? $inputData['id'] ?? ''));
+        $stmt = $pdo->prepare("SELECT * FROM admin_codes WHERE id = ? OR UPPER(code) = UPPER(?) LIMIT 1");
+        $stmt->execute([$codeId, $codeId]);
+        $codeRow = $stmt->fetch();
+
+        if (!$codeRow) {
+            echo json_encode(['success' => false, 'message' => 'Code introuvable.']);
+            exit();
+        }
+
         $blockedAt = date('d/m/Y, H:i');
-        $stmt = $pdo->prepare("UPDATE admin_codes SET status = 'BLOQUÉ', blocked_at = ? WHERE id = ? OR code = ?");
-        $stmt->execute([$blockedAt, $codeId, $codeId]);
+        $pdo->prepare("UPDATE admin_codes SET status = 'BLOQUÉ', blocked_at = ? WHERE id = ?")
+            ->execute([$blockedAt, $codeRow['id']]);
+
+        // Révoquer la commande et le déblocage sur le serveur !
+        $pdo->prepare("UPDATE orders SET status = 'BLOQUÉ' WHERE UPPER(code) = UPPER(?)")
+            ->execute([$codeRow['code']]);
+
+        $pdo->prepare("DELETE FROM unlocked_books WHERE UPPER(code) = UPPER(?)")
+            ->execute([$codeRow['code']]);
+
+        // Si une entrée AUTO_SYNC existait pour cet élève et qu'il n'a aucune autre commande active, la nettoyer aussi
+        if (!empty($codeRow['used_by'])) {
+            $usedEmail = strtolower(trim((string)$codeRow['used_by']));
+            $otherOrder = $pdo->prepare("SELECT id FROM orders WHERE LOWER(client_email) = ? AND item_id = ? AND (status IS NULL OR UPPER(status) != 'BLOQUÉ') LIMIT 1");
+            $otherOrder->execute([$usedEmail, $codeRow['item_id']]);
+            if (!$otherOrder->fetch()) {
+                $pdo->prepare("DELETE FROM unlocked_books WHERE LOWER(email) = ? AND book_id = ?")
+                    ->execute([$usedEmail, $codeRow['item_id']]);
+            }
+        }
+
         echo json_encode(['success' => true]);
         break;
 
     case 'unblock_admin_code':
-        $codeId = $inputData['codeId'] ?? $inputData['id'] ?? '';
-        $stmt = $pdo->prepare("UPDATE admin_codes SET status = CASE WHEN used_by IS NOT NULL THEN 'UTILISÉ' ELSE 'DISPONIBLE' END, blocked_at = NULL WHERE id = ? OR code = ?");
+        requireAdminAuth($inputData);
+
+        $codeId = trim((string)($inputData['codeId'] ?? $inputData['id'] ?? ''));
+        $stmt = $pdo->prepare("SELECT * FROM admin_codes WHERE id = ? OR UPPER(code) = UPPER(?) LIMIT 1");
         $stmt->execute([$codeId, $codeId]);
+        $codeRow = $stmt->fetch();
+
+        if (!$codeRow) {
+            echo json_encode(['success' => false, 'message' => 'Code introuvable.']);
+            exit();
+        }
+
+        $hasUser = !empty(trim((string)($codeRow['used_by'] ?? '')));
+        $restoredStatus = $hasUser ? 'UTILISÉ' : 'DISPONIBLE';
+        $pdo->prepare("UPDATE admin_codes SET status = ?, blocked_at = NULL WHERE id = ?")
+            ->execute([$restoredStatus, $codeRow['id']]);
+
+        if ($hasUser) {
+            $usedEmail = strtolower(trim((string)$codeRow['used_by']));
+            $pdo->prepare("UPDATE orders SET status = 'Actif' WHERE UPPER(code) = UPPER(?)")
+                ->execute([$codeRow['code']]);
+
+            $insertIgnore = insertIgnorePrefix($pdo);
+            $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)")
+                ->execute([$usedEmail, $codeRow['item_id'], $codeRow['item_title'] ?: getFormationTitleById($codeRow['item_id']), $codeRow['code']]);
+        }
+
         echo json_encode(['success' => true]);
         break;
 
     case 'delete_admin_code':
-        $codeId = $inputData['codeId'] ?? $inputData['id'] ?? '';
-        $stmt = $pdo->prepare("DELETE FROM admin_codes WHERE id = ? OR code = ?");
+        requireAdminAuth($inputData);
+
+        $codeId = trim((string)($inputData['codeId'] ?? $inputData['id'] ?? ''));
+        $stmt = $pdo->prepare("SELECT * FROM admin_codes WHERE id = ? OR UPPER(code) = UPPER(?) LIMIT 1");
+        $stmt->execute([$codeId, $codeId]);
+        $codeRow = $stmt->fetch();
+
+        if ($codeRow && ($codeRow['status'] ?? '') === 'UTILISÉ') {
+            echo json_encode([
+                'success' => false,
+                'message' => "Ce code est actuellement activé par un élève. Veuillez d'abord le bloquer avant de le supprimer."
+            ]);
+            exit();
+        }
+
+        $stmt = $pdo->prepare("DELETE FROM admin_codes WHERE id = ? OR UPPER(code) = UPPER(?)");
         $stmt->execute([$codeId, $codeId]);
         echo json_encode(['success' => true]);
         break;
 
     // -------------------------------------------------------------------------
-    // 7. Utilisation / Validation d'un code d'accès par un élève
+    // 7. Utilisation / Validation d'un code d'accès VIP ou code commande par un élève
     // -------------------------------------------------------------------------
     case 'redeem_admin_code':
-        $code = strtoupper(trim($inputData['code'] ?? ''));
-        $email = strtolower(trim($inputData['email'] ?? ''));
-        $bookId = $inputData['bookId'] ?? '';
+        $code = strtoupper(trim((string)($inputData['code'] ?? '')));
+        $email = strtolower(trim((string)($inputData['email'] ?? '')));
+        $bookId = trim((string)($inputData['bookId'] ?? ''));
 
-        if (empty($code) || empty($email)) {
-            echo json_encode(['success' => false, 'message' => 'Code et adresse e-mail requis.']);
+        if ($code === '') {
+            echo json_encode(['success' => false, 'message' => "Veuillez entrer un code d'accès."]);
             exit();
         }
 
-        $stmt = $pdo->prepare("SELECT * FROM admin_codes WHERE UPPER(code) = ?");
+        // Recherche insensible aux tirets pour plus de confort sur mobile
+        $normalizedInput = preg_replace('/[^A-Z0-9]/', '', $code);
+        $stmt = $pdo->prepare("SELECT * FROM admin_codes WHERE UPPER(code) = ? LIMIT 1");
         $stmt->execute([$code]);
         $codeRow = $stmt->fetch();
 
-        if (!$codeRow) {
-            echo json_encode(['success' => false, 'message' => "Code d'accès introuvable ou incorrect."]);
-            exit();
-        }
-
-        if ($codeRow['status'] === 'BLOQUÉ') {
-            echo json_encode(['success' => false, 'message' => "Ce code d'accès a été révoqué par l'administration."]);
-            exit();
-        }
-
-        if ($codeRow['status'] === 'UTILISÉ') {
-            if (strtolower($codeRow['used_by']) !== $email) {
-                echo json_encode(['success' => false, 'message' => "Ce code a déjà été utilisé par un autre compte."]);
-                exit();
+        if (!$codeRow && $normalizedInput !== '') {
+            $allStmt = $pdo->query("SELECT * FROM admin_codes");
+            foreach ($allStmt->fetchAll() as $candidate) {
+                if (preg_replace('/[^A-Z0-9]/', '', strtoupper($candidate['code'])) === $normalizedInput) {
+                    $codeRow = $candidate;
+                    break;
+                }
             }
         }
 
-        $usedAt = date('d/m/Y, H:i');
-        // Marquer comme utilisé
-        $stmt = $pdo->prepare("UPDATE admin_codes SET status = 'UTILISÉ', used_by = ?, used_at = ? WHERE id = ?");
-        $stmt->execute([$email, $usedAt, $codeRow['id']]);
+        $insertIgnore = insertIgnorePrefix($pdo);
 
-        // Débloquer le livre pour l'élève
-        $targetId = $codeRow['item_id'] ?: $bookId;
-        $targetTitle = $codeRow['item_title'] ?: ($targetId === 'livre-bd-storytelling' ? "L'Art du Storytelling & BD" : "Création de Vidéos Virales avec l'IA");
+        if ($codeRow) {
+            if ($codeRow['status'] === 'BLOQUÉ') {
+                echo json_encode(['success' => false, 'message' => "Ce code d'accès a été révoqué par l'administration."]);
+                exit();
+            }
 
-        // Vérifier/insérer utilisateur
-        $stmt = $pdo->prepare("INSERT IGNORE INTO users (id, email, name) VALUES (?, ?, ?)");
-        $stmt->execute(['usr_' . time(), $email, explode('@', $email)[0]]);
+            // Vérification stricte de la formation ciblée
+            if ($bookId !== '' && $codeRow['item_id'] !== 'pack-duo-mr-ben' && $codeRow['item_id'] !== $bookId) {
+                $targetLabel = $codeRow['item_title'] ?: getFormationTitleById($codeRow['item_id']);
+                echo json_encode([
+                    'success' => false,
+                    'message' => "Ce code est strictement réservé à la formation \"{$targetLabel}\". Il ne peut pas débloquer ce livre."
+                ]);
+                exit();
+            }
 
-        // Débloquer dans unlocked_books
-        $stmt = $pdo->prepare("INSERT IGNORE INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)");
-        $stmt->execute([$email, $targetId, $targetTitle, $code]);
+            $effectiveEmail = $email !== '' ? $email : strtolower(trim((string)($codeRow['used_by'] ?? '')));
 
-        // Enregistrer la commande
-        $orderId = 'ord_' . time() . '_' . substr(md5(uniqid()), 0, 4);
-        $stmt = $pdo->prepare("INSERT INTO orders (
-            id, client_name, client_email, item_id, item_title, amount, code, payment_method, status, date
-        ) VALUES (?, ?, ?, ?, ?, 0, ?, 'Code VIP Offert', 'Actif', ?)");
-        $stmt->execute([$orderId, explode('@', $email)[0], $email, $targetId, $targetTitle, $code, $usedAt]);
+            if ($codeRow['status'] === 'UTILISÉ') {
+                $usedByLower = strtolower(trim((string)($codeRow['used_by'] ?? '')));
+                if ($effectiveEmail === '' || $usedByLower !== $effectiveEmail) {
+                    echo json_encode(['success' => false, 'message' => 'Ce code a déjà été utilisé par un autre compte et n\'est plus valable.']);
+                    exit();
+                }
 
-        echo json_encode([
-            'success' => true,
-            'bookId' => $targetId,
-            'bookTitle' => $targetTitle,
-            'order' => [
-                'id' => $orderId,
-                'clientEmail' => $email,
+                // Déjà activé par le MÊME compte : réassurer l'accès sans dupliquer la commande !
+                $targetId = $codeRow['item_id'] ?: $bookId;
+                $targetTitle = $codeRow['item_title'] ?: getFormationTitleById($targetId);
+                $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)")
+                    ->execute([$effectiveEmail, $targetId, $targetTitle, $codeRow['code']]);
+
+                echo json_encode([
+                    'success' => true,
+                    'alreadyUnlocked' => true,
+                    'bookId' => $targetId,
+                    'bookTitle' => $targetTitle,
+                    'order' => [
+                        'itemId' => $targetId,
+                        'itemTitle' => $targetTitle,
+                        'code' => $codeRow['code'],
+                        'clientEmail' => $effectiveEmail,
+                        'amount' => 0,
+                        'status' => 'Actif'
+                    ]
+                ]);
+                exit();
+            }
+
+            if ($effectiveEmail === '') {
+                echo json_encode(['success' => false, 'message' => 'Veuillez connecter votre compte Google avant d\'activer ce code.']);
+                exit();
+            }
+
+            $usedAt = date('d/m/Y, H:i');
+            $pdo->prepare("UPDATE admin_codes SET status = 'UTILISÉ', used_by = ?, used_at = ? WHERE id = ?")
+                ->execute([$effectiveEmail, $usedAt, $codeRow['id']]);
+
+            $targetId = $codeRow['item_id'] ?: $bookId;
+            $targetTitle = $codeRow['item_title'] ?: getFormationTitleById($targetId);
+
+            $pdo->prepare("{$insertIgnore} INTO users (id, email, name) VALUES (?, ?, ?)")
+                ->execute(['usr_' . time() . '_' . substr(md5($effectiveEmail), 0, 4), $effectiveEmail, explode('@', $effectiveEmail)[0]]);
+
+            $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)")
+                ->execute([$effectiveEmail, $targetId, $targetTitle, $codeRow['code']]);
+
+            $orderId = 'ord_' . time() . '_' . substr(md5(uniqid('', true)), 0, 4);
+            $pdo->prepare("INSERT INTO orders (
+                id, client_name, client_email, item_id, item_title, amount, code, payment_method, status, date, confirmation_email_sent
+            ) VALUES (?, ?, ?, ?, ?, 0, ?, 'Code VIP Offert', 'Actif', ?, 0)")
+                ->execute([$orderId, explode('@', $effectiveEmail)[0], $effectiveEmail, $targetId, $targetTitle, $codeRow['code'], $usedAt]);
+
+            $vipMailStatus = sendPurchaseConfirmationEmail($pdo, $orderId, [
+                'clientName' => explode('@', $effectiveEmail)[0],
+                'clientEmail' => $effectiveEmail,
                 'itemId' => $targetId,
                 'itemTitle' => $targetTitle,
+                'code' => $codeRow['code'],
                 'amount' => 0,
-                'code' => $code,
-                'status' => 'Actif',
-                'date' => $usedAt
-            ]
+                'date' => $usedAt,
+                'paymentMethod' => 'Code VIP Offert'
+            ]);
+
+            echo json_encode([
+                'success' => true,
+                'bookId' => $targetId,
+                'bookTitle' => $targetTitle,
+                'emailSent' => !empty($vipMailStatus['sent']),
+                'order' => [
+                    'id' => $orderId,
+                    'clientName' => explode('@', $effectiveEmail)[0],
+                    'clientEmail' => $effectiveEmail,
+                    'itemId' => $targetId,
+                    'itemTitle' => $targetTitle,
+                    'amount' => 0,
+                    'code' => $codeRow['code'],
+                    'paymentMethod' => 'Code VIP Offert',
+                    'status' => 'Actif',
+                    'date' => $usedAt
+                ]
+            ]);
+            exit();
+        }
+
+        // Sinon, vérifier s'il s'agit d'un code issu d'une commande déjà payée (réactivation sur nouvel appareil)
+        $ordStmt = $pdo->prepare("SELECT * FROM orders WHERE UPPER(code) = ? AND (status IS NULL OR UPPER(status) != 'BLOQUÉ') LIMIT 1");
+        $ordStmt->execute([$code]);
+        $ordRow = $ordStmt->fetch();
+
+        if ($ordRow) {
+            if ($bookId !== '' && $ordRow['item_id'] !== 'pack-duo-mr-ben' && $ordRow['item_id'] !== $bookId) {
+                echo json_encode([
+                    'success' => false,
+                    'message' => "Ce code correspond à la formation \"{$ordRow['item_title']}\"."
+                ]);
+                exit();
+            }
+
+            $ownerEmail = $email !== '' ? $email : strtolower(trim((string)$ordRow['client_email']));
+            if ($ownerEmail !== '') {
+                $pdo->prepare("{$insertIgnore} INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)")
+                    ->execute([$ownerEmail, $ordRow['item_id'], $ordRow['item_title'], $ordRow['code']]);
+            }
+
+            echo json_encode([
+                'success' => true,
+                'bookId' => $ordRow['item_id'],
+                'bookTitle' => $ordRow['item_title'],
+                'order' => formatOrderRow($ordRow)
+            ]);
+            exit();
+        }
+
+        echo json_encode(['success' => false, 'message' => "Code d'accès introuvable ou incorrect."]);
+        break;
+
+    // -------------------------------------------------------------------------
+    // 8. Enregistrement idempotent d'une commande réussie (FedaPay Live / Admin)
+    // -------------------------------------------------------------------------
+    case 'create_order':
+        $clientEmail = strtolower(trim((string)($inputData['clientEmail'] ?? '')));
+        $itemId = trim((string)($inputData['itemId'] ?? ''));
+        $amount = max(0, (int)($inputData['amount'] ?? 0));
+        $txId = trim((string)($inputData['transactionId'] ?? ''));
+        $isAdmin = isAdminAuthenticated($inputData);
+
+        if ($clientEmail === '' || $itemId === '') {
+            echo json_encode(['success' => false, 'message' => 'Informations de commande incomplètes.']);
+            exit();
+        }
+
+        // Sécurité : empêcher la création gratuite arbitraire sans droit Admin
+        if ($amount <= 0 && !$isAdmin) {
+            http_response_code(403);
+            echo json_encode(['success' => false, 'message' => 'Utilisez un code VIP officiel pour un accès gratuit.']);
+            exit();
+        }
+
+        // Vérification côté serveur FedaPay si un transactionId est fourni
+        if ($txId !== '' && !$isAdmin) {
+            $fpCheck = verifyFedaPayTransaction($txId);
+            if ($fpCheck['rejected']) {
+                http_response_code(402);
+                echo json_encode(['success' => false, 'message' => "La transaction FedaPay n'a pas été approuvée."]);
+                exit();
+            }
+            if ($fpCheck['approved'] && $fpCheck['amount'] !== null && $fpCheck['amount'] > 0) {
+                $amount = $fpCheck['amount'];
+            }
+        }
+
+        $result = recordOrderIdempotent($pdo, [
+            'id' => $inputData['id'] ?? ('ord_' . time() . '_' . substr(md5(uniqid('', true)), 0, 4)),
+            'clientName' => $inputData['clientName'] ?? explode('@', $clientEmail)[0],
+            'clientEmail' => $clientEmail,
+            'clientPhone' => $inputData['clientPhone'] ?? '',
+            'itemId' => $itemId,
+            'itemTitle' => $inputData['itemTitle'] ?? getFormationTitleById($itemId),
+            'amount' => $amount,
+            'code' => $inputData['code'] ?? ('MB-' . strtoupper(substr(md5(uniqid('', true)), 0, 8))),
+            'promoCode' => $inputData['promoCode'] ?? null,
+            'discountAmount' => $inputData['discountAmount'] ?? 0,
+            'paymentMethod' => $inputData['paymentMethod'] ?? 'FedaPay Live',
+            'transactionId' => $txId,
+            'date' => $inputData['date'] ?? date('d/m/Y, H:i')
+        ]);
+
+        echo json_encode($result);
+        break;
+
+    // -------------------------------------------------------------------------
+    // 8b. Renvoyer manuellement l'e-mail d'accès à un élève (Admin uniquement)
+    // -------------------------------------------------------------------------
+    case 'resend_order_email':
+        requireAdminAuth($inputData);
+
+        $orderId = trim((string)($inputData['orderId'] ?? $inputData['id'] ?? ''));
+        if ($orderId === '') {
+            echo json_encode(['success' => false, 'message' => 'Identifiant de commande requis.']);
+            exit();
+        }
+
+        $stmt = $pdo->prepare("SELECT * FROM orders WHERE id = ? LIMIT 1");
+        $stmt->execute([$orderId]);
+        $ordRow = $stmt->fetch();
+        if (!$ordRow) {
+            echo json_encode(['success' => false, 'message' => 'Commande introuvable.']);
+            exit();
+        }
+
+        $mailRes = sendPurchaseConfirmationEmail($pdo, $ordRow['id'], [
+            'clientName' => $ordRow['client_name'] ?: explode('@', (string)$ordRow['client_email'])[0],
+            'clientEmail' => $ordRow['client_email'],
+            'itemId' => $ordRow['item_id'],
+            'itemTitle' => $ordRow['item_title'] ?: getFormationTitleById($ordRow['item_id']),
+            'code' => $ordRow['code'],
+            'amount' => (int)($ordRow['amount'] ?? 0),
+            'date' => $ordRow['date'] ?: date('d/m/Y, H:i'),
+            'paymentMethod' => $ordRow['payment_method'] ?: 'FedaPay Live'
+        ], true);
+
+        echo json_encode([
+            'success' => !empty($mailRes['sent']),
+            'message' => !empty($mailRes['sent'])
+                ? 'E-mail d\'accès renvoyé avec succès à ' . $ordRow['client_email']
+                : ('Échec de l\'envoi : ' . ($mailRes['error'] ?? 'vérifiez la configuration SMTP.'))
         ]);
         break;
 
     // -------------------------------------------------------------------------
-    // 8. Enregistrement d'une commande réussie (Mobile Money direct ou FedaPay)
-    // -------------------------------------------------------------------------
-    case 'create_order':
-        $id = $inputData['id'] ?? ('ord_' . time());
-        $clientName = trim($inputData['clientName'] ?? 'Client');
-        $clientEmail = strtolower(trim($inputData['clientEmail'] ?? ''));
-        $clientPhone = trim($inputData['clientPhone'] ?? '');
-        $itemId = $inputData['itemId'] ?? '';
-        $itemTitle = $inputData['itemTitle'] ?? '';
-        $amount = (int)($inputData['amount'] ?? 0);
-        $code = $inputData['code'] ?? ('MB-' . strtoupper(substr(md5(uniqid()), 0, 8)));
-        $promoCode = $inputData['promoCode'] ?? null;
-        $discountAmount = (int)($inputData['discountAmount'] ?? 0);
-        $paymentMethod = $inputData['paymentMethod'] ?? 'Paiement Direct';
-        $date = $inputData['date'] ?? date('d/m/Y, H:i');
-
-        if (!empty($clientEmail) && !empty($itemId)) {
-            // Insérer commande (idempotent)
-            $stmt = $pdo->prepare("INSERT INTO orders (
-                id, client_name, client_email, client_phone, item_id, item_title, amount, code, promo_code, discount_amount, payment_method, status, date
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Actif', ?)
-            ON DUPLICATE KEY UPDATE status = 'Actif'");
-            $stmt->execute([$id, $clientName, $clientEmail, $clientPhone, $itemId, $itemTitle, $amount, $code, $promoCode, $discountAmount, $paymentMethod, $date]);
-
-            // Débloquer la formation
-            $stmt = $pdo->prepare("INSERT IGNORE INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)");
-            $stmt->execute([$clientEmail, $itemId, $itemTitle, $code]);
-
-            // Si code promo utilisé, enregistrer la vente pour le promoteur
-            if (!empty($promoCode)) {
-                $stmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ?");
-                $stmt->execute([strtoupper($promoCode)]);
-                $promoter = $stmt->fetch();
-                if ($promoter) {
-                    $commPct = (int)($promoter['commission_pct'] ?? 50);
-                    $commAmount = (int)round(($amount * $commPct) / 100);
-                    $salesHistory = json_decode($promoter['sales_history'] ?? '[]', true) ?: [];
-                    $salesHistory[] = [
-                        'id' => 'sale_' . time(),
-                        'date' => $date,
-                        'orderId' => $id,
-                        'bookId' => $itemId,
-                        'bookTitle' => $itemTitle,
-                        'buyerEmail' => $clientEmail,
-                        'paidAmount' => $amount,
-                        'commissionEarned' => $commAmount
-                    ];
-                    $newSalesCount = (int)($promoter['sales_count'] ?? 0) + 1;
-                    $newTotalEarned = (int)($promoter['total_earned'] ?? 0) + $commAmount;
-
-                    $stmt = $pdo->prepare("UPDATE promoters SET sales_count = ?, total_earned = ?, sales_history = ? WHERE id = ?");
-                    $stmt->execute([$newSalesCount, $newTotalEarned, json_encode($salesHistory), $promoter['id']]);
-                }
-            }
-        }
-
-        echo json_encode(['success' => true, 'orderId' => $id, 'code' => $code]);
-        break;
-
-    // -------------------------------------------------------------------------
-    // 9. Mise à jour des tarifs des formations
+    // 9. Mise à jour des tarifs des formations (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'update_prices':
+        requireAdminAuth($inputData);
+
         $prices = $inputData['prices'] ?? [];
         $originalPrices = $inputData['originalPrices'] ?? [];
 
         if (!empty($prices) || !empty($originalPrices)) {
-            if (!empty($prices)) {
-                $json = json_encode($prices);
-                $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('formation_prices', ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-                try {
-                    $stmt->execute([$json, $json]);
-                } catch (Exception $e) {
-                    $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (setting_key, setting_value) VALUES ('formation_prices', ?)");
-                    $stmt->execute([$json]);
-                }
+            if (!empty($prices) && is_array($prices)) {
+                upsertSetting($pdo, 'formation_prices', json_encode($prices));
+            }
+            if (!empty($originalPrices) && is_array($originalPrices)) {
+                upsertSetting($pdo, 'formation_original_prices', json_encode($originalPrices));
             }
 
-            if (!empty($originalPrices)) {
-                $jsonOrig = json_encode($originalPrices);
-                $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('formation_original_prices', ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-                try {
-                    $stmt->execute([$jsonOrig, $jsonOrig]);
-                } catch (Exception $e) {
-                    $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (setting_key, setting_value) VALUES ('formation_original_prices', ?)");
-                    $stmt->execute([$jsonOrig]);
-                }
-            }
-
+            $fresh = getFormationPricesMap($pdo);
             echo json_encode([
-                'success' => true, 
-                'prices' => $prices, 
-                'originalPrices' => $originalPrices
+                'success' => true,
+                'prices' => $fresh['prices'],
+                'originalPrices' => $fresh['originalPrices']
             ]);
         } else {
             echo json_encode(['success' => false, 'message' => 'Données de prix manquantes.']);
@@ -968,10 +2126,10 @@ switch ($action) {
         break;
 
     // -------------------------------------------------------------------------
-    // 9.1. Vérification du mot de passe administrateur
+    // 9.1. Vérification du mot de passe administrateur (+ émission token signé)
     // -------------------------------------------------------------------------
     case 'verify_admin_password':
-        $password = trim($inputData['password'] ?? '');
+        $password = trim((string)($inputData['password'] ?? ''));
         if ($password === '') {
             echo json_encode(['success' => false, 'message' => 'Veuillez saisir votre mot de passe.']);
             break;
@@ -980,20 +2138,18 @@ switch ($action) {
         $stmt = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'admin_password'");
         $stmt->execute();
         $storedRow = $stmt->fetch();
-        $storedHash = $storedRow ? trim($storedRow['setting_value'] ?? '') : '';
+        $storedHash = $storedRow ? trim((string)($storedRow['setting_value'] ?? '')) : '';
 
         $isValid = false;
-        if (empty($storedHash)) {
-            // Mot de passe par défaut
-            $isValid = ($password === 'ben2026');
+        if ($storedHash === '') {
+            $isValid = hash_equals('ben2026', $password);
         } else {
-            if (password_verify($password, $storedHash) || $password === $storedHash) {
-                $isValid = true;
-            }
+            $isValid = verifyPasswordCompatible($password, $storedHash);
         }
 
         if ($isValid) {
-            echo json_encode(['success' => true]);
+            $adminToken = generateSignedToken('admin', 'mrben', 604800); // 7 jours
+            echo json_encode(['success' => true, 'adminToken' => $adminToken]);
         } else {
             echo json_encode(['success' => false, 'message' => 'Mot de passe administrateur incorrect.']);
         }
@@ -1003,8 +2159,10 @@ switch ($action) {
     // 9.2. Mise à jour du mot de passe administrateur
     // -------------------------------------------------------------------------
     case 'update_admin_password':
-        $currentPassword = trim($inputData['currentPassword'] ?? '');
-        $newPassword = trim($inputData['newPassword'] ?? '');
+        requireAdminAuth($inputData);
+
+        $currentPassword = trim((string)($inputData['currentPassword'] ?? ''));
+        $newPassword = trim((string)($inputData['newPassword'] ?? ''));
 
         if ($newPassword === '') {
             echo json_encode(['success' => false, 'message' => 'Le nouveau mot de passe ne peut pas être vide.']);
@@ -1018,16 +2176,11 @@ switch ($action) {
         $stmt = $pdo->prepare("SELECT setting_value FROM settings WHERE setting_key = 'admin_password'");
         $stmt->execute();
         $storedRow = $stmt->fetch();
-        $storedHash = $storedRow ? trim($storedRow['setting_value'] ?? '') : '';
+        $storedHash = $storedRow ? trim((string)($storedRow['setting_value'] ?? '')) : '';
 
-        $isCurrentValid = false;
-        if (empty($storedHash)) {
-            $isCurrentValid = ($currentPassword === 'ben2026');
-        } else {
-            if (password_verify($currentPassword, $storedHash) || $currentPassword === $storedHash) {
-                $isCurrentValid = true;
-            }
-        }
+        $isCurrentValid = ($storedHash === '')
+            ? hash_equals('ben2026', $currentPassword)
+            : verifyPasswordCompatible($currentPassword, $storedHash);
 
         if (!$isCurrentValid) {
             echo json_encode(['success' => false, 'message' => 'Le mot de passe actuel est incorrect.']);
@@ -1035,67 +2188,65 @@ switch ($action) {
         }
 
         $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
-        $stmt = $pdo->prepare("INSERT INTO settings (setting_key, setting_value) VALUES ('admin_password', ?) ON DUPLICATE KEY UPDATE setting_value = ?");
-        try {
-            $stmt->execute([$newHash, $newHash]);
-        } catch (Exception $e) {
-            $stmt = $pdo->prepare("INSERT OR REPLACE INTO settings (setting_key, setting_value) VALUES ('admin_password', ?)");
-            $stmt->execute([$newHash]);
-        }
+        upsertSetting($pdo, 'admin_password', $newHash);
 
-        echo json_encode(['success' => true, 'message' => 'Mot de passe administrateur mis à jour avec succès.']);
+        $adminToken = generateSignedToken('admin', 'mrben', 604800);
+        echo json_encode([
+            'success' => true,
+            'adminToken' => $adminToken,
+            'message' => 'Mot de passe administrateur mis à jour avec succès.'
+        ]);
         break;
+
     // -------------------------------------------------------------------------
     // 10. Enregistrement d'une visite ou interaction en direct
     // -------------------------------------------------------------------------
     case 'record_visit':
-        $visitorId = trim($inputData['visitorId'] ?? '');
-        $sessionId = trim($inputData['sessionId'] ?? '');
-        $page = substr(trim($inputData['page'] ?? '/'), 0, 128);
-        $eventType = substr(trim($inputData['eventType'] ?? 'page_view'), 0, 64);
-        $formationViewed = substr(trim($inputData['formationViewed'] ?? ''), 0, 64);
-        $promoCode = substr(strtoupper(trim($inputData['promoCode'] ?? '')), 0, 64);
-        $clientCountry = trim($inputData['country'] ?? '');
-        $clientCountryCode = strtoupper(trim($inputData['countryCode'] ?? ''));
-        $deviceType = trim($inputData['deviceType'] ?? 'Mobile');
-        $os = trim($inputData['os'] ?? 'Android');
-        $browser = trim($inputData['browser'] ?? 'Chrome');
+        $visitorId = trim((string)($inputData['visitorId'] ?? ''));
+        $sessionId = trim((string)($inputData['sessionId'] ?? ''));
+        $page = substr(trim((string)($inputData['page'] ?? '/')), 0, 128);
+        $eventType = substr(trim((string)($inputData['eventType'] ?? 'page_view')), 0, 64);
+        $formationViewed = substr(trim((string)($inputData['formationViewed'] ?? '')), 0, 64);
+        $promoCode = substr(strtoupper(trim((string)($inputData['promoCode'] ?? ''))), 0, 64);
+        $clientCountry = trim((string)($inputData['country'] ?? ''));
+        $clientCountryCode = strtoupper(trim((string)($inputData['countryCode'] ?? '')));
+        $deviceType = trim((string)($inputData['deviceType'] ?? 'Mobile'));
+        $os = trim((string)($inputData['os'] ?? 'Android'));
+        $browser = trim((string)($inputData['browser'] ?? 'Chrome'));
 
-        if (empty($visitorId)) {
+        if ($visitorId === '') {
             $visitorId = 'anon_' . substr(md5($_SERVER['REMOTE_ADDR'] ?? microtime()), 0, 16);
         }
 
-        // Détection automatique du pays par IP si non fourni ou inconnu
-        if (empty($clientCountryCode) || $clientCountryCode === 'XX') {
+        if ($clientCountryCode === '' || $clientCountryCode === 'XX') {
             $cfCountry = $_SERVER['HTTP_CF_IPCOUNTRY'] ?? '';
             if (!empty($cfCountry) && strlen($cfCountry) === 2 && $cfCountry !== 'XX') {
                 $clientCountryCode = strtoupper($cfCountry);
                 $clientCountry = getCountryNameByCode($clientCountryCode);
             }
         }
-        if (empty($clientCountry)) {
-            $clientCountry = !empty($clientCountryCode) ? getCountryNameByCode($clientCountryCode) : 'Bénin';
-            if (empty($clientCountryCode)) $clientCountryCode = 'BJ';
+        if ($clientCountry === '') {
+            $clientCountry = $clientCountryCode !== '' ? getCountryNameByCode($clientCountryCode) : 'Bénin';
+            if ($clientCountryCode === '') $clientCountryCode = 'BJ';
         }
 
         $dateDay = date('Y-m-d');
         $ipHash = substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? '') . 'mrben_salt'), 0, 24);
 
-        // Déduplication anti-spam (5 secondes)
         try {
             $fiveSecAgo = date('Y-m-d H:i:s', time() - 5);
             $stmt = $pdo->prepare("SELECT id FROM site_visits WHERE visitor_id = ? AND event_type = ? AND formation_viewed = ? AND visited_at >= ? LIMIT 1");
             $stmt->execute([$visitorId, $eventType, $formationViewed, $fiveSecAgo]);
             if ($stmt->fetch()) {
                 echo json_encode(['success' => true, 'dedup' => true]);
-                exit;
+                exit();
             }
         } catch (Exception $e) {}
 
         $stmt = $pdo->prepare("INSERT INTO site_visits (
             visitor_id, session_id, country, country_code, device_type, os, browser, page, formation_viewed, event_type, promo_code, ip_hash, date_day
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
-        
+
         $stmt->execute([
             $visitorId, $sessionId, $clientCountry, $clientCountryCode, $deviceType, $os, $browser, $page, $formationViewed, $eventType, $promoCode, $ipHash, $dateDay
         ]);
@@ -1104,9 +2255,11 @@ switch ($action) {
         break;
 
     // -------------------------------------------------------------------------
-    // 11. Récupération des statistiques & graphes pour l'espace Admin
+    // 11. Récupération des statistiques & graphes (Admin uniquement)
     // -------------------------------------------------------------------------
     case 'get_analytics':
+        requireAdminAuth($inputData);
+
         $period = $inputData['period'] ?? $_GET['period'] ?? '7d';
 
         $whereClause = "1=1";
@@ -1114,16 +2267,15 @@ switch ($action) {
         if ($period === 'today') {
             $whereClause = "date_day = '" . date('Y-m-d') . "'";
             $daysCount = 1;
-        } else if ($period === '7d') {
+        } elseif ($period === '7d') {
             $whereClause = "date_day >= '" . date('Y-m-d', strtotime('-6 days')) . "'";
             $daysCount = 7;
-        } else if ($period === '30d') {
+        } elseif ($period === '30d') {
             $whereClause = "date_day >= '" . date('Y-m-d', strtotime('-29 days')) . "'";
             $daysCount = 30;
         }
 
-        // 1. KPI globaux
-        $stmt = $pdo->query("SELECT 
+        $stmt = $pdo->query("SELECT
             COUNT(*) as total_views,
             COUNT(DISTINCT visitor_id) as unique_visitors,
             COUNT(CASE WHEN event_type != 'page_view' THEN 1 END) as total_interactions,
@@ -1136,11 +2288,9 @@ switch ($action) {
             'unlock_clicks' => 0, 'whatsapp_clicks' => 0, 'demo_reads' => 0
         ];
 
-        // 2. Évolution pour les graphes
         $dailyData = [];
 
         if ($period === 'today') {
-            // Découpage horaire (créneaux de 3h) pour aujourd'hui
             $slots = ['00h', '03h', '06h', '09h', '12h', '15h', '18h', '21h'];
             foreach ($slots as $slot) {
                 $dailyData[$slot] = [
@@ -1152,12 +2302,7 @@ switch ($action) {
                 ];
             }
 
-            $stmt = $pdo->query("SELECT 
-                visited_at,
-                visitor_id,
-                event_type
-            FROM site_visits WHERE date_day = '" . date('Y-m-d') . "'");
-            
+            $stmt = $pdo->query("SELECT visited_at, visitor_id, event_type FROM site_visits WHERE date_day = '" . date('Y-m-d') . "'");
             $visBySlot = [];
             while ($row = $stmt->fetch()) {
                 $hour = (int)date('H', strtotime($row['visited_at'] ?? 'now'));
@@ -1186,7 +2331,7 @@ switch ($action) {
                 ];
             }
 
-            $stmt = $pdo->query("SELECT 
+            $stmt = $pdo->query("SELECT
                 date_day,
                 COUNT(*) as views,
                 COUNT(DISTINCT visitor_id) as visitors,
@@ -1198,7 +2343,7 @@ switch ($action) {
                     $dailyData[$d]['views'] = (int)$row['views'];
                     $dailyData[$d]['visitors'] = (int)$row['visitors'];
                     $dailyData[$d]['clicks'] = (int)$row['clicks'];
-                } else if ($period === 'all') {
+                } elseif ($period === 'all') {
                     $dailyData[$d] = [
                         'date' => $d,
                         'label' => date('d/m', strtotime($d)),
@@ -1212,7 +2357,6 @@ switch ($action) {
             ksort($dailyData);
         }
 
-        // 3. Top Pays avec pourcentages
         $topCountries = [];
         $stmt = $pdo->query("SELECT country, country_code, COUNT(*) as count FROM site_visits WHERE $whereClause GROUP BY country, country_code ORDER BY count DESC LIMIT 8");
         $totV = max(1, (int)$kpis['total_views']);
@@ -1225,7 +2369,6 @@ switch ($action) {
             ];
         }
 
-        // 4. Répartition des appareils & OS
         $devices = [];
         $stmt = $pdo->query("SELECT os, device_type, COUNT(*) as count FROM site_visits WHERE $whereClause GROUP BY os, device_type ORDER BY count DESC LIMIT 6");
         while ($row = $stmt->fetch()) {
@@ -1237,35 +2380,34 @@ switch ($action) {
             ];
         }
 
-        // 5. Détail précis de CHAQUE PAGE VUE
         $pagesBreakdown = [];
-        $stmt = $pdo->query("SELECT 
-            page, 
-            COUNT(*) as views, 
-            COUNT(DISTINCT visitor_id) as visitors 
-        FROM site_visits 
+        $stmt = $pdo->query("SELECT
+            page,
+            COUNT(*) as views,
+            COUNT(DISTINCT visitor_id) as visitors
+        FROM site_visits
         WHERE $whereClause AND event_type = 'page_view'
-        GROUP BY page 
+        GROUP BY page
         ORDER BY views DESC");
 
         while ($row = $stmt->fetch()) {
-            $rawPage = trim($row['page'] ?: '/');
+            $rawPage = trim((string)($row['page'] ?: '/'));
             $cleanKey = '/';
             $pageTitle = "Page d'Accueil (Mr Ben)";
 
             if (strpos($rawPage, '#formations') !== false || strpos($rawPage, 'formation') !== false) {
                 $cleanKey = '#formations';
                 $pageTitle = "Catalogue des Formations";
-            } else if (strpos($rawPage, '#lecture') !== false || strpos($rawPage, 'lecture') !== false) {
+            } elseif (strpos($rawPage, '#lecture') !== false || strpos($rawPage, 'lecture') !== false) {
                 $cleanKey = '#lecture';
-                $pageTitle = "Espace Lecteur & Extraits Démo";
-            } else if (strpos($rawPage, '#services') !== false || strpos($rawPage, 'services') !== false) {
+                $pageTitle = "Espace Lecteur & Formation";
+            } elseif (strpos($rawPage, '#services') !== false || strpos($rawPage, 'services') !== false) {
                 $cleanKey = '#services';
                 $pageTitle = "Services & Prestations";
-            } else if (strpos($rawPage, '#contact') !== false || strpos($rawPage, 'contact') !== false) {
+            } elseif (strpos($rawPage, '#contact') !== false || strpos($rawPage, 'contact') !== false) {
                 $cleanKey = '#contact';
                 $pageTitle = "Page Contact Mr Ben";
-            } else if (strpos($rawPage, '#a-propos') !== false || strpos($rawPage, 'a-propos') !== false) {
+            } elseif (strpos($rawPage, '#a-propos') !== false || strpos($rawPage, 'a-propos') !== false) {
                 $cleanKey = '#a-propos';
                 $pageTitle = "À Propos de Mr Ben";
             }
@@ -1290,7 +2432,6 @@ switch ($action) {
         }
         usort($pagesDetail, fn($a, $b) => $b['views'] <=> $a['views']);
 
-        // 6. Détail précis de CHAQUE BOUTON de formation cliqué
         $buttonsMap = [
             'livre-bd-storytelling' => [
                 'formationId' => 'livre-bd-storytelling',
@@ -1329,45 +2470,45 @@ switch ($action) {
             ]
         ];
 
-        $stmt = $pdo->query("SELECT 
-            event_type, 
-            formation_viewed, 
-            COUNT(*) as clicks 
-        FROM site_visits 
+        $stmt = $pdo->query("SELECT
+            event_type,
+            formation_viewed,
+            COUNT(*) as clicks
+        FROM site_visits
         WHERE $whereClause AND event_type != 'page_view'
         GROUP BY event_type, formation_viewed");
 
         while ($row = $stmt->fetch()) {
-            $evt = strtolower($row['event_type']);
+            $evt = strtolower((string)$row['event_type']);
             $fId = $row['formation_viewed'];
             $cnt = (int)$row['clicks'];
 
             $targetF = 'general';
             if ($fId === 'livre-bd-storytelling' || strpos($evt, '_bd') !== false) {
                 $targetF = 'livre-bd-storytelling';
-            } else if ($fId === 'livre-videos-ia' || strpos($evt, '_video') !== false || strpos($evt, '_videos') !== false) {
+            } elseif ($fId === 'livre-videos-ia' || strpos($evt, '_video') !== false || strpos($evt, '_videos') !== false) {
                 $targetF = 'livre-videos-ia';
             }
 
             if (strpos($evt, 'fedapay') !== false || strpos($evt, 'pay') !== false || strpos($evt, 'whatsapp') !== false) {
                 $btnKey = ($targetF !== 'general') ? 'fedapay' : 'cta_home';
-            } else if (strpos($evt, 'unlock') !== false) {
+            } elseif (strpos($evt, 'unlock') !== false) {
                 $btnKey = 'unlock';
-            } else if (strpos($evt, 'demo') !== false) {
+            } elseif (strpos($evt, 'demo') !== false) {
                 $btnKey = 'demo';
-            } else if (strpos($evt, 'switch_video') !== false) {
+            } elseif (strpos($evt, 'switch_video') !== false) {
                 $targetF = 'livre-bd-storytelling';
                 $btnKey = 'switch';
-            } else if (strpos($evt, 'switch_bd') !== false) {
+            } elseif (strpos($evt, 'switch_bd') !== false) {
                 $targetF = 'livre-videos-ia';
                 $btnKey = 'switch';
-            } else if (strpos($evt, 'cta_home') !== false) {
+            } elseif (strpos($evt, 'cta_home') !== false) {
                 $targetF = 'general';
                 $btnKey = 'cta_home';
-            } else if (strpos($evt, 'vip') !== false) {
+            } elseif (strpos($evt, 'vip') !== false) {
                 $targetF = 'general';
                 $btnKey = 'vip_code';
-            } else if (strpos($evt, 'service') !== false) {
+            } elseif (strpos($evt, 'service') !== false) {
                 $targetF = 'general';
                 $btnKey = 'services';
             } else {
@@ -1394,12 +2535,11 @@ switch ($action) {
             $formationButtonsDetail[] = $f;
         }
 
-        // 7. Flux d'activité récent (dernières visites en temps réel)
         $recentVisits = [];
         $stmt = $pdo->query("SELECT visitor_id, country, country_code, device_type, os, formation_viewed, event_type, visited_at FROM site_visits ORDER BY id DESC LIMIT 10");
         while ($row = $stmt->fetch()) {
             $recentVisits[] = [
-                'visitorId' => substr($row['visitor_id'], 0, 8),
+                'visitorId' => substr((string)$row['visitor_id'], 0, 8),
                 'country' => $row['country'],
                 'code' => $row['country_code'],
                 'device' => $row['device_type'] . ' (' . $row['os'] . ')',
@@ -1430,82 +2570,82 @@ switch ($action) {
         break;
 
     // -------------------------------------------------------------------------
-    // 13. Webhook officiel FedaPay Live (Traitement asynchrone sécurisé)
+    // 13. Webhook officiel FedaPay Live (Traitement asynchrone vérifié & idempotent)
     // -------------------------------------------------------------------------
     case 'fedapay_webhook':
         $rawPayload = file_get_contents('php://input');
         $event = json_decode($rawPayload, true);
-        
-        if (!empty($event)) {
+
+        if (!empty($event) && is_array($event)) {
             $eventName = $event['name'] ?? '';
-            $tx = $event['data'] ?? [];
-            $txStatus = $tx['status'] ?? '';
+            $tx = $event['entity'] ?? $event['data'] ?? [];
+            if (!is_array($tx)) $tx = [];
+            $txStatus = strtolower((string)($tx['status'] ?? ''));
 
             if ($eventName === 'transaction.approved' || $txStatus === 'approved') {
-                $txId = (string)($tx['id'] ?? '');
+                $txId = trim((string)($tx['id'] ?? ''));
+
+                // Vérifier la transaction auprès de FedaPay API si la clé secrète est présente
+                if ($txId !== '' && defined('FEDAPAY_SECRET_KEY') && !empty(FEDAPAY_SECRET_KEY)) {
+                    $fpCheck = verifyFedaPayTransaction($txId);
+                    if ($fpCheck['checked'] && !$fpCheck['approved']) {
+                        http_response_code(200);
+                        echo json_encode(['received' => true, 'ignored' => 'unverified_transaction']);
+                        exit();
+                    }
+                    if (!empty($fpCheck['tx']) && is_array($fpCheck['tx'])) {
+                        $tx = array_merge($tx, $fpCheck['tx']);
+                    }
+                }
+
+                $customer = (isset($tx['customer']) && is_array($tx['customer'])) ? $tx['customer'] : [];
+                $metadata = (isset($tx['custom_metadata']) && is_array($tx['custom_metadata'])) ? $tx['custom_metadata'] : [];
+
                 $amount = (int)($tx['amount'] ?? 0);
-                $metadata = $tx['custom_metadata'] ?? [];
-                $clientEmail = strtolower(trim($metadata['buyerEmail'] ?? $customer['email'] ?? ''));
-                $clientName = trim(($customer['firstname'] ?? '') . ' ' . ($customer['lastname'] ?? ''));
-                if (empty($clientName)) {
-                    $clientName = !empty($clientEmail) ? explode('@', $clientEmail)[0] : 'Client';
+                $clientEmail = strtolower(trim((string)($metadata['buyerEmail'] ?? $customer['email'] ?? '')));
+                $clientName = trim((string)(($customer['firstname'] ?? '') . ' ' . ($customer['lastname'] ?? '')));
+                if ($clientName === '') {
+                    $clientName = $clientEmail !== '' ? explode('@', $clientEmail)[0] : 'Client';
                 }
-                $clientPhone = trim($customer['phone_number']['number'] ?? $customer['phone_number'] ?? '');
-                
-                $itemId = $metadata['bookId'] ?? '';
-                if (empty($itemId)) {
-                    $desc = strtolower($tx['description'] ?? '');
-                    $itemId = strpos($desc, 'video') !== false ? 'livre-videos-ia' : 'livre-bd-storytelling';
+
+                $phoneRaw = $customer['phone_number'] ?? '';
+                if (is_array($phoneRaw)) {
+                    $clientPhone = trim((string)($phoneRaw['number'] ?? ''));
+                } else {
+                    $clientPhone = trim((string)$phoneRaw);
                 }
-                $itemTitle = ($itemId === 'livre-videos-ia') ? "L'Art de Créer des Vidéos Époustouflantes avec l'IA" : "L'Art du Storytelling & BD avec l'IA";
-                $promoCode = $metadata['promoCode'] ?? null;
-                $orderId = 'ord_feda_' . $txId;
-                $code = ($itemId === 'livre-videos-ia' ? 'MB-VID-' : 'MB-BD-') . rand(1000, 9999);
+
+                $itemId = trim((string)($metadata['bookId'] ?? ''));
+                if ($itemId === '') {
+                    $desc = strtolower((string)($tx['description'] ?? ''));
+                    $itemId = (strpos($desc, 'video') !== false || strpos($desc, 'vidéo') !== false)
+                        ? 'livre-videos-ia'
+                        : 'livre-bd-storytelling';
+                }
+
+                $itemTitle = getFormationTitleById($itemId);
+                $promoCode = !empty($metadata['promoCode']) ? strtoupper(trim((string)$metadata['promoCode'])) : null;
+                $orderId = 'ord_feda_' . ($txId !== '' ? $txId : time());
+                $codePrefix = ($itemId === 'livre-videos-ia') ? 'MB-VID-' : 'MB-BD-';
+                $code = $codePrefix . random_int(1000, 9999);
                 $date = date('d/m/Y, H:i');
 
-                if (!empty($clientEmail)) {
-                    // Vérifier si la commande n'a pas déjà été insérée
-                    $checkStmt = $pdo->prepare("SELECT id FROM orders WHERE id = ? OR (client_email = ? AND item_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR))");
-                    $checkStmt->execute([$orderId, $clientEmail, $itemId]);
-                    $exists = $checkStmt->fetch();
-
-                    if (!$exists) {
-                        $insStmt = $pdo->prepare("INSERT INTO orders (
-                            id, client_name, client_email, client_phone, item_id, item_title, amount, code, promo_code, discount_amount, payment_method, status, date
-                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'FedaPay Live', 'Actif', ?)
-                        ON DUPLICATE KEY UPDATE status = 'Actif'");
-                        $insStmt->execute([$orderId, $clientName, $clientEmail, $clientPhone, $itemId, $itemTitle, $amount, $code, $promoCode, $date]);
-
-                        $unlockStmt = $pdo->prepare("INSERT IGNORE INTO unlocked_books (email, book_id, book_title, code) VALUES (?, ?, ?, ?)");
-                        $unlockStmt->execute([$clientEmail, $itemId, $itemTitle, $code]);
-
-                        // Enregistrer commission promoteur si code promo
-                        if (!empty($promoCode)) {
-                            $promStmt = $pdo->prepare("SELECT * FROM promoters WHERE UPPER(code_promo) = ?");
-                            $promStmt->execute([strtoupper($promoCode)]);
-                            $promoter = $promStmt->fetch();
-                            if ($promoter) {
-                                $commPct = (int)($promoter['commission_pct'] ?? 50);
-                                $commAmount = (int)round(($amount * $commPct) / 100);
-                                $salesHistory = json_decode($promoter['sales_history'] ?? '[]', true) ?: [];
-                                $salesHistory[] = [
-                                    'id' => 'sale_' . time(),
-                                    'date' => $date,
-                                    'orderId' => $orderId,
-                                    'bookId' => $itemId,
-                                    'bookTitle' => $itemTitle,
-                                    'buyerEmail' => $clientEmail,
-                                    'paidAmount' => $amount,
-                                    'commissionEarned' => $commAmount
-                                ];
-                                $newSalesCount = (int)($promoter['sales_count'] ?? 0) + 1;
-                                $newTotalEarned = (int)($promoter['total_earned'] ?? 0) + $commAmount;
-
-                                $upStmt = $pdo->prepare("UPDATE promoters SET sales_count = ?, total_earned = ?, sales_history = ? WHERE id = ?");
-                                $upStmt->execute([$newSalesCount, $newTotalEarned, json_encode($salesHistory), $promoter['id']]);
-                            }
-                        }
-                    }
+                if ($clientEmail !== '') {
+                    recordOrderIdempotent($pdo, [
+                        'id' => $orderId,
+                        'clientName' => $clientName,
+                        'clientEmail' => $clientEmail,
+                        'clientPhone' => $clientPhone,
+                        'itemId' => $itemId,
+                        'itemTitle' => $itemTitle,
+                        'amount' => $amount,
+                        'code' => $code,
+                        'promoCode' => $promoCode,
+                        'discountAmount' => 0,
+                        'paymentMethod' => 'FedaPay Live',
+                        'transactionId' => $txId,
+                        'date' => $date
+                    ]);
                 }
             }
         }

@@ -50,19 +50,28 @@ export function Header({ activeTab, onSelectTab, onOpenAbout, onOpenAdmin }) {
     window.location.reload();
   };
 
-  const [logoClicks, setLogoClicks] = useState(0);
+  const logoClickCountRef = useRef(0);
+  const logoClickTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (logoClickTimerRef.current) clearTimeout(logoClickTimerRef.current);
+    };
+  }, []);
 
   const handleLogoClick = () => {
     onSelectTab('HOME');
-    setLogoClicks(prev => {
-      const next = prev + 1;
-      if (next >= 3) {
-        if (onOpenAdmin) onOpenAdmin();
-        return 0;
-      }
-      return next;
-    });
-    setTimeout(() => setLogoClicks(0), 1200);
+    logoClickCountRef.current += 1;
+    if (logoClickTimerRef.current) clearTimeout(logoClickTimerRef.current);
+
+    if (logoClickCountRef.current >= 3) {
+      logoClickCountRef.current = 0;
+      if (onOpenAdmin) onOpenAdmin();
+    } else {
+      logoClickTimerRef.current = setTimeout(() => {
+        logoClickCountRef.current = 0;
+      }, 1200);
+    }
   };
 
   return (

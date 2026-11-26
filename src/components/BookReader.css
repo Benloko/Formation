@@ -5,6 +5,7 @@
 .book-reader-container {
   width: 100%;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -171,6 +172,7 @@
    ========================================================================== */
 
 .reader-navbar {
+  position: relative;
   height: 52px;
   display: flex;
   align-items: center;
@@ -180,6 +182,24 @@
   gap: 0.75rem;
   flex-shrink: 0;
   box-sizing: border-box;
+}
+
+.reader-progress-strip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2.5px;
+  background: rgba(140, 140, 140, 0.14);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.reader-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b 0%, #d97706 100%);
+  transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 0 2px 2px 0;
 }
 
 .reader-nav-left,
@@ -261,8 +281,8 @@
 
 .reader-workspace {
   display: flex;
-  flex: 1;
-  height: calc(100vh - 52px);
+  flex: 1 1 0%;
+  min-height: 0;
   overflow: hidden;
   position: relative;
 }
@@ -417,6 +437,8 @@
   box-sizing: border-box;
   display: block;
   min-height: auto;
+  container-type: inline-size;
+  container-name: reader-page;
 }
 
 /* ==========================================================================
@@ -598,25 +620,86 @@
   width: 100%;
 }
 
+.art-inline-code {
+  display: inline-block;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace;
+  font-size: 0.84em;
+  font-weight: 600;
+  padding: 0.1em 0.42em;
+  border-radius: 5px;
+  background: #f1f5f9;
+  color: #b45309;
+  border: 1px solid #e2e8f0;
+  vertical-align: baseline;
+}
+
+.book-reader-container.theme-dark .art-inline-code {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
 .art-figure {
-  margin: 0.45rem 0 0.65rem 0;
+  margin: 0.55rem 0 0.75rem 0;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35rem;
+  gap: 0.38rem;
+}
+
+.art-figure-clickable {
+  cursor: zoom-in;
+}
+
+.art-img-frame {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
 }
 
 .art-img {
   max-width: 100%;
   width: auto;
-  max-height: 480px;
+  max-height: 390px;
   object-fit: contain;
   background: #f8fafc;
-  border-radius: 12px;
+  border-radius: 10px;
   border: 1px solid #e2e8f0;
-  box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.05);
   display: block;
   margin: 0 auto;
+  transition: transform 0.25s ease;
+}
+
+.book-reader-container.theme-dark .art-img {
+  background: #0f1117;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+
+.art-figure-clickable:hover .art-img {
+  transform: scale(1.01);
+}
+
+.art-img-zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.78);
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 600;
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  pointer-events: none;
 }
 
 .art-figcaption {
@@ -624,65 +707,111 @@
   color: #64748b;
   text-align: center;
   font-style: italic;
-  margin-top: 0.25rem;
-  max-width: 500px;
+  margin-top: 0.15rem;
+  max-width: 540px;
+  line-height: 1.45;
 }
 
-/* Carte blanche de prompt avec bouton de copie élégant */
+.book-reader-container.theme-dark .art-figcaption {
+  color: #94a3b8;
+}
+
+/* ==========================================================================
+   CARTE DE PROMPT INTERACTIVE SOBRE & COMPACTE
+   ========================================================================== */
 .art-code-block {
-  margin: 0.65rem 0;
+  margin: 0.7rem 0;
   background: #ffffff;
-  border: 1.5px solid #e2e8f0;
+  border: 1px solid #e2e8f0;
+  border-top: 2.5px solid #d97706;
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(15, 23, 42, 0.02);
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+}
+
+.art-code-block.accent-emerald {
+  border-top-color: #10b981;
+}
+
+.art-code-block.accent-blue {
+  border-top-color: #2563eb;
+}
+
+.art-code-block.accent-violet {
+  border-top-color: #7c3aed;
+}
+
+.art-code-block.accent-amber {
+  border-top-color: #d97706;
 }
 
 .art-code-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.65rem;
   background: #f8fafc;
-  padding: 0.65rem 1rem;
-  border-bottom: 1px solid #edf2f7;
+  padding: 0.52rem 0.85rem;
+  border-bottom: 1px solid #e2e8f0;
 }
 
-.art-code-lang {
+.art-code-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.art-code-badge {
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: #1e293b;
-  letter-spacing: 0.01em;
+  gap: 0.25rem;
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #b45309;
 }
 
-.art-code-sparkle-icon {
-  color: #d97706;
+.art-code-block.accent-emerald .art-code-badge { color: #047857; }
+.art-code-block.accent-blue .art-code-badge { color: #1d4ed8; }
+.art-code-block.accent-violet .art-code-badge { color: #6d28d9; }
+
+.art-code-lang {
+  font-family: inherit;
+  font-size: 0.81rem;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.3;
 }
 
 .art-copy-code-btn {
   background: #ffffff;
-  border: 1.5px solid #cbd5e1;
+  border: 1px solid #cbd5e1;
   color: #1e293b;
-  font-size: 0.78rem;
+  font-size: 0.72rem;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.32rem;
   cursor: pointer;
-  padding: 0.35rem 0.8rem;
+  padding: 0.28rem 0.65rem;
   border-radius: 6px;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+  transition: all 0.18s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  flex-shrink: 0;
 }
 
 .art-copy-code-btn:hover {
   background: #f1f5f9;
   border-color: #94a3b8;
   color: #0f172a;
-  transform: translateY(-1px);
+}
+
+.art-copy-code-btn.copied {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #047857;
 }
 
 .copy-icon-double-square {
@@ -694,49 +823,406 @@
   color: #10b981;
 }
 
+/* Bandeau mode d'emploi compact en 3 micro-étapes */
+.art-code-guide-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  padding: 0.42rem 0.85rem;
+  background: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+  font-size: 0.72rem;
+  color: #78350f;
+}
+
+.art-code-block.accent-emerald .art-code-guide-strip {
+  background: #ecfdf5;
+  border-bottom-color: #a7f3d0;
+  color: #065f46;
+}
+
+.art-code-block.accent-blue .art-code-guide-strip {
+  background: #eff6ff;
+  border-bottom-color: #bfdbfe;
+  color: #1e40af;
+}
+
+.art-code-block.accent-violet .art-code-guide-strip {
+  background: #f5f3ff;
+  border-bottom-color: #ddd6fe;
+  color: #5b21b6;
+}
+
+.art-code-guide-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.art-guide-num {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: rgba(15, 23, 42, 0.12);
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.62rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* Zone de code repliable si prompt très long */
+.art-code-pre-wrap {
+  position: relative;
+}
+
+.art-code-pre-wrap.collapsed {
+  max-height: 160px;
+  overflow: hidden;
+}
+
+.art-code-fade-mask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 56px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #ffffff 92%);
+  pointer-events: none;
+}
+
 .art-code-block pre {
   margin: 0;
-  padding: 1.15rem 1.35rem;
+  padding: 0.85rem 1rem;
   background: #ffffff;
   font-family: 'JetBrains Mono', 'Fira Code', 'Menlo', monospace;
-  font-size: 0.88rem;
-  line-height: 1.65;
+  font-size: 0.81rem;
+  line-height: 1.58;
   color: #0f172a;
   white-space: pre-wrap;
   word-break: break-word;
   overflow-x: auto;
 }
 
-/* En mode sombre */
+.art-code-expand-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.75rem;
+  background: #f8fafc;
+  border: none;
+  border-top: 1px dashed #cbd5e1;
+  color: #475569;
+  font-size: 0.73rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+  font-family: inherit;
+}
+
+.art-code-expand-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+/* Barre d'actions inférieure compacte & élégante (petits boutons pro) */
+.art-code-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+  padding: 0.52rem 0.85rem;
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+}
+
+.art-copy-big-btn {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+  padding: 0.4rem 0.82rem;
+  border-radius: 7px;
+  border: none;
+  background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.15s ease, filter 0.15s ease, background 0.2s ease;
+  box-shadow: 0 2px 6px rgba(217, 119, 6, 0.2);
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.art-code-block.accent-emerald .art-copy-big-btn {
+  background: linear-gradient(135deg, #059669 0%, #047857 100%);
+  box-shadow: 0 2px 6px rgba(5, 150, 105, 0.2);
+}
+
+.art-code-block.accent-blue .art-copy-big-btn {
+  background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.2);
+}
+
+.art-code-block.accent-violet .art-copy-big-btn {
+  background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%);
+  box-shadow: 0 2px 6px rgba(124, 58, 237, 0.2);
+}
+
+.art-copy-big-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.06);
+}
+
+.art-copy-big-btn.copied {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3) !important;
+}
+
+.art-open-app-btn {
+  flex: 0 1 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 7px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.art-open-app-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+/* Mode sombre pour la carte de prompt */
 .book-reader-container.theme-dark .art-code-block {
-  background: #171822;
+  background: #141722;
   border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
 }
 
 .book-reader-container.theme-dark .art-code-header {
-  background: #202230;
+  background: #1c202e;
   border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
+.book-reader-container.theme-dark .art-code-badge { color: #fbbf24; }
+.book-reader-container.theme-dark .art-code-block.accent-emerald .art-code-badge { color: #34d399; }
+.book-reader-container.theme-dark .art-code-block.accent-blue .art-code-badge { color: #60a5fa; }
+.book-reader-container.theme-dark .art-code-block.accent-violet .art-code-badge { color: #a78bfa; }
+
 .book-reader-container.theme-dark .art-code-lang {
-  color: #f1f5f9;
+  color: #f8fafc;
 }
 
 .book-reader-container.theme-dark .art-copy-code-btn {
-  background: #282b3d;
-  border-color: rgba(255, 255, 255, 0.15);
+  background: #262b3d;
+  border-color: rgba(255, 255, 255, 0.16);
   color: #f1f5f9;
 }
 
 .book-reader-container.theme-dark .art-copy-code-btn:hover {
-  background: #33374e;
+  background: #32384e;
   color: #ffffff;
 }
 
+.book-reader-container.theme-dark .art-copy-code-btn.copied {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: #10b981;
+  color: #34d399;
+}
+
+.book-reader-container.theme-dark .art-code-guide-strip {
+  background: rgba(245, 158, 11, 0.09);
+  border-bottom-color: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+}
+
+.book-reader-container.theme-dark .art-code-block.accent-emerald .art-code-guide-strip {
+  background: rgba(16, 185, 129, 0.1);
+  border-bottom-color: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+}
+
+.book-reader-container.theme-dark .art-code-block.accent-blue .art-code-guide-strip {
+  background: rgba(59, 130, 246, 0.1);
+  border-bottom-color: rgba(59, 130, 246, 0.24);
+  color: #bfdbfe;
+}
+
+.book-reader-container.theme-dark .art-code-block.accent-violet .art-code-guide-strip {
+  background: rgba(139, 92, 246, 0.12);
+  border-bottom-color: rgba(139, 92, 246, 0.26);
+  color: #ddd6fe;
+}
+
+.book-reader-container.theme-dark .art-guide-num {
+  background: rgba(255, 255, 255, 0.15);
+}
+
 .book-reader-container.theme-dark .art-code-block pre {
-  background: #171822;
+  background: #141722;
   color: #e2e8f0;
+}
+
+.book-reader-container.theme-dark .art-code-fade-mask {
+  background: linear-gradient(180deg, rgba(20, 23, 34, 0) 0%, #141722 92%);
+}
+
+.book-reader-container.theme-dark .art-code-expand-btn {
+  background: #1a1e2c;
+  border-top-color: rgba(255, 255, 255, 0.12);
+  color: #cbd5e1;
+}
+
+.book-reader-container.theme-dark .art-code-expand-btn:hover {
+  background: #23283a;
+  color: #ffffff;
+}
+
+.book-reader-container.theme-dark .art-code-footer {
+  background: #1c202e;
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.book-reader-container.theme-dark .art-open-app-btn {
+  background: #262b3d;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+}
+
+.book-reader-container.theme-dark .art-open-app-btn:hover {
+  background: #333952;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* Encadré "Mise en pratique" sobre et compact */
+.art-action-summary-card {
+  margin: 0.8rem 0 0.6rem 0;
+  padding: 0.72rem 0.95rem;
+  border-radius: 9px;
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.08) 0%, rgba(217, 119, 6, 0.02) 100%);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+}
+
+.book-reader-container.theme-dark .art-action-summary-card {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(245, 158, 11, 0.03) 100%);
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+.art-action-summary-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.38rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #b45309;
+  margin-bottom: 0.25rem;
+}
+
+.book-reader-container.theme-dark .art-action-summary-head {
+  color: #fbbf24;
+}
+
+.art-action-summary-text {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: #1e293b;
+}
+
+.book-reader-container.theme-dark .art-action-summary-text {
+  color: #f1f5f9;
+}
+
+/* Lightbox plein écran pour agrandir toutes les images & captures */
+.reader-zoom-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(5, 7, 12, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  animation: readerFadeIn 0.18s ease-out;
+}
+
+@keyframes readerFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.reader-zoom-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(15, 23, 42, 0.8);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease;
+  z-index: 2001;
+}
+
+.reader-zoom-close:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: scale(1.06);
+}
+
+.reader-zoom-inner {
+  max-width: min(94vw, 960px);
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.reader-zoom-img {
+  max-width: 100%;
+  max-height: calc(86vh - 48px);
+  object-fit: contain;
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6);
+  background: #0b0d14;
+}
+
+.reader-zoom-caption {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  text-align: center;
+  max-width: 680px;
 }
 
 /* Galerie de captures d'écran pratiques */
@@ -1252,7 +1738,8 @@
   .reader-book-main-title {
     font-size: 0.78rem;
     font-weight: 700;
-    max-width: 135px;
+    max-width: 100%;
+    width: 100%;
   }
 
   .reader-progress-tag {
@@ -1263,7 +1750,9 @@
   /* 2. Espace de travail : AUCUN sommaire empilé au-dessus du texte */
   .reader-workspace {
     display: block;
-    height: calc(100vh - 48px);
+    flex: 1 1 0%;
+    min-height: 0;
+    height: auto;
     position: relative;
   }
 
@@ -1407,17 +1896,45 @@
   }
 
   .art-code-block {
-    margin: 0.55rem 0;
+    margin: 0.65rem 0;
+    border-radius: 10px;
   }
 
   .art-code-header {
-    padding: 0.45rem 0.75rem;
-    font-size: 0.76rem;
+    padding: 0.5rem 0.75rem;
+    align-items: flex-start;
+  }
+
+  .art-code-lang {
+    font-size: 0.78rem;
+  }
+
+  .art-code-guide-strip {
+    padding: 0.42rem 0.75rem;
+    font-size: 0.7rem;
+    flex-direction: column;
+    gap: 0.25rem;
   }
 
   .art-code-block pre {
-    padding: 0.85rem 0.95rem;
-    font-size: 0.82rem;
+    padding: 0.75rem 0.85rem;
+    font-size: 0.78rem;
+  }
+
+  .art-code-footer {
+    padding: 0.48rem 0.75rem;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+
+  .art-copy-big-btn,
+  .art-open-app-btn {
+    flex: 0 1 auto;
+    width: auto;
+    font-size: 0.74rem;
+    padding: 0.38rem 0.72rem;
   }
 
   /* 5. Boutons de navigation en bas de leçon */

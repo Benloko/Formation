@@ -244,6 +244,37 @@ class CurrencyService {
         return `${mad} DH`;
       }
 
+      case 'chf': {
+        let chfStr = '';
+        if (xof === 2500) chfStr = '3,90';
+        else if (xof === 3100) chfStr = '4,90';
+        else if (xof === 5000) chfStr = '7,90';
+        else if (xof === 6000) chfStr = '9,50';
+        else {
+          const val = Math.round((xof / 700) * 10) / 10;
+          chfStr = val.toFixed(2).replace('.', ',');
+        }
+        return `${chfStr} CHF`;
+      }
+
+      case 'dzd': {
+        let dzd = Math.round((xof / 4.5) / 10) * 10;
+        if (xof === 2500) dzd = 550;
+        if (xof === 3100) dzd = 700;
+        if (xof === 5000) dzd = 1100;
+        if (xof === 6000) dzd = 1350;
+        return `${dzd.toLocaleString('fr-FR')} DA`;
+      }
+
+      case 'tnd': {
+        let tnd = Math.round(xof / 195);
+        if (xof === 2500) tnd = 13;
+        if (xof === 3100) tnd = 16;
+        if (xof === 5000) tnd = 26;
+        if (xof === 6000) tnd = 31;
+        return `${tnd} DT`;
+      }
+
       default: {
         const val = (Math.round((xof / 600) * 10) / 10).toFixed(2);
         return `${val} $`;

@@ -1,69 +1,386 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { 
-  ChevronLeft, 
-  ChevronRight, 
-  Lock, 
-  Check, 
-  Copy, 
-  Layers, 
-  CheckCircle2, 
-  Sun, 
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Lock,
+  Check,
+  Copy,
+  CheckCircle2,
+  Sun,
   Moon,
   BookOpen,
-  Menu,
   X,
   Video,
   Sparkles,
   ArrowRight,
-  List
+  List,
+  ExternalLink,
+  ZoomIn,
+  Target
 } from 'lucide-react';
 import { BOOKS_DATA } from '../data/booksData';
 import { storageService } from '../services/storageService';
 import { currencyService } from '../services/currencyService';
+import { copyToClipboard } from '../utils/clipboard';
+import {
+  APP_CATALOG,
+  AppLauncherGrid,
+  VisualStepsList,
+  LessonDiagram
+} from './LessonVisuals';
 import './BookReader.css';
 
-function PromptCodeBlock({ rawCode }) {
-  const [copied, setCopied] = useState(false);
+// =============================================================================
+// FORMATAGE MARKDOWN SÛR & PARSEUR DE BLOCS (CODE MULTI-PARAGRAPHES INTACT)
+// =============================================================================
 
-  // Extract language if specified on the first line (e.g., text, python)
-  const firstNewline = rawCode.indexOf('\n');
-  let langLabel = 'Prompt à copier';
-  let code = rawCode;
-  if (firstNewline !== -1 && rawCode.slice(0, firstNewline).trim().match(/^[a-zA-Z0-9_-]+$/)) {
-    const detectedLang = rawCode.slice(0, firstNewline).trim().toLowerCase();
-    if (detectedLang === 'text' || detectedLang === 'cinematic_prompt' || detectedLang === 'prompt') {
-      langLabel = 'Exemplaire de Prompt Vidéo (Format 9:16)';
-    } else if (detectedLang === 'cadrage' || detectedLang === 'consigne') {
-      langLabel = 'Message de Cadrage pour Google Gemini';
-    } else {
-      langLabel = detectedLang;
+function formatInlineMarkdownSafe(text) {
+  const escaped = String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  // Protège le contenu entre backticks avant d'appliquer **gras** et *italique*
+  const codeSpans = [];
+  const withPlaceholders = escaped.replace(/`([^`]+)`/g, (_, inner) => {
+    const idx = codeSpans.length;
+    codeSpans.push(`<code class="art-inline-code">${inner}</code>`);
+    return `\u0000CODE${idx}\u0000`;
+  });
+
+  const formatted = withPlaceholders
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.*?)\*/g, '<em>$1</em>');
+
+  return formatted.replace(/\u0000CODE(\d+)\u0000/g, (_, idx) => codeSpans[Number(idx)] || '');
+}
+
+/**
+ * Découpe le contenu d'une page en blocs structurés sans jamais casser
+ * les blocs de code ```lang ... ``` contenant des lignes vides ou des '---'.
+ */
+export function parseContentBlocks(content) {
+  if (!content || typeof content !== 'string') return [];
+
+  const lines = content.replace(/\r\n/g, '\n').split('\n');
+  const blocks = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const rawLine = lines[i];
+    const trimmed = rawLine.trim();
+
+    if (!trimmed) {
+      i += 1;
+      continue;
     }
-    code = rawCode.slice(firstNewline + 1);
+
+    // 1. Bloc de code / prompt délimité par ```
+    if (trimmed.startsWith('```')) {
+      const lang = trimmed.slice(3).trim().toLowerCase();
+      const codeLines = [];
+      i += 1;
+      while (i < lines.length && lines[i].trim() !== '```') {
+        codeLines.push(lines[i]);
+        i += 1;
+      }
+      if (i < lines.length && lines[i].trim() === '```') {
+        i += 1;
+      }
+      blocks.push({
+        type: 'code',
+        lang: lang || 'text',
+        code: codeLines.join('\n').trim()
+      });
+      continue;
+    }
+
+    // 2. Directives visuelles intégrées : [[DIAGRAM:id]], [[APPS:a,b|Titre]], [[STEPS]]
+    const diagramMatch = trimmed.match(/^\[\[DIAGRAM:([a-zA-Z0-9_-]+)\]\]$/);
+    if (diagramMatch) {
+      blocks.push({ type: 'diagram', id: diagramMatch[1] });
+      i += 1;
+      continue;
+    }
+
+    const appsMatch = trimmed.match(/^\[\[APPS:([a-zA-Z0-9_,-]+)(?:\|(.+))?\]\]$/);
+    if (appsMatch) {
+      const appIds = appsMatch[1].split(',').map((s) => s.trim()).filter(Boolean);
+      blocks.push({
+        type: 'apps',
+        appIds,
+        title: appsMatch[2] ? appsMatch[2].trim() : undefined
+      });
+      i += 1;
+      continue;
+    }
+
+    if (trimmed === '[[STEPS]]') {
+      blocks.push({ type: 'steps' });
+      i += 1;
+      continue;
+    }
+
+    // 3. Séparateur horizontal ---
+    if (trimmed === '---') {
+      blocks.push({ type: 'hr' });
+      i += 1;
+      continue;
+    }
+
+    // 4. Titres ### et ####
+    if (trimmed.startsWith('### ')) {
+      blocks.push({ type: 'h2', text: trimmed.slice(4).trim() });
+      i += 1;
+      continue;
+    }
+    if (trimmed.startsWith('#### ')) {
+      blocks.push({ type: 'h3', text: trimmed.slice(5).trim() });
+      i += 1;
+      continue;
+    }
+
+    // 5. Image markdown ![alt](src)
+    const imgMatch = trimmed.match(/^!\[(.*?)\]\((.*?)\)$/);
+    if (imgMatch) {
+      blocks.push({ type: 'image', alt: imgMatch[1], src: imgMatch[2] });
+      i += 1;
+      continue;
+    }
+
+    // 6. Citation / Encadré >
+    if (trimmed.startsWith('>')) {
+      const quoteLines = [];
+      while (i < lines.length && lines[i].trim().startsWith('>')) {
+        quoteLines.push(lines[i].trim().replace(/^>\s?/, ''));
+        i += 1;
+      }
+      blocks.push({ type: 'blockquote', lines: quoteLines });
+      continue;
+    }
+
+    // 7. Liste à puces *
+    if (trimmed.startsWith('* ')) {
+      const items = [];
+      while (i < lines.length) {
+        const cur = lines[i];
+        const curTrim = cur.trim();
+        if (!curTrim) break;
+        if (curTrim.startsWith('* ')) {
+          items.push([curTrim.replace(/^\*\s+/, '')]);
+          i += 1;
+        } else if (/^\s{2,}/.test(cur) && items.length > 0) {
+          items[items.length - 1].push(curTrim.replace(/^\*\s+/, '• '));
+          i += 1;
+        } else {
+          break;
+        }
+      }
+      blocks.push({ type: 'ul', items });
+      continue;
+    }
+
+    // 8. Liste numérotée 1.
+    if (/^\d+\.\s/.test(trimmed)) {
+      const items = [];
+      while (i < lines.length) {
+        const cur = lines[i];
+        const curTrim = cur.trim();
+        if (!curTrim) break;
+        if (/^\d+\.\s/.test(curTrim)) {
+          items.push([curTrim.replace(/^\d+\.\s+/, '')]);
+          i += 1;
+        } else if (/^\s{2,}/.test(cur) && items.length > 0) {
+          items[items.length - 1].push(curTrim);
+          i += 1;
+        } else {
+          break;
+        }
+      }
+      blocks.push({ type: 'ol', items });
+      continue;
+    }
+
+    // 9. Paragraphe standard (jusqu'à la prochaine ligne vide ou balise de bloc)
+    const paraLines = [];
+    while (i < lines.length) {
+      const curTrim = lines[i].trim();
+      if (
+        !curTrim ||
+        curTrim.startsWith('```') ||
+        curTrim.startsWith('### ') ||
+        curTrim.startsWith('#### ') ||
+        curTrim === '---' ||
+        curTrim.startsWith('>') ||
+        curTrim.startsWith('* ') ||
+        /^\d+\.\s/.test(curTrim) ||
+        /^!\[(.*?)\]\((.*?)\)$/.test(curTrim) ||
+        /^\[\[(DIAGRAM:|APPS:|STEPS\])/.test(curTrim)
+      ) {
+        break;
+      }
+      paraLines.push(lines[i]);
+      i += 1;
+    }
+    if (paraLines.length > 0) {
+      blocks.push({ type: 'p', lines: paraLines });
+    }
   }
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(code);
+  return blocks;
+}
+
+// =============================================================================
+// CARTE DE PROMPT INTERACTIVE (INSTRUCTIONS + COPIE 1 CLIC + LIEN VERS L'OUTIL)
+// =============================================================================
+
+const PROMPT_CARD_CONFIG = {
+  chatgpt_cadrage: {
+    accent: 'emerald',
+    badge: 'CHATGPT • CADRAGE INITIAL (1 SEULE FOIS)',
+    title: 'Message de cadrage avec Exemplaire Officiel',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Ouvrez un nouveau fil ChatGPT',
+      'Collez et envoyez'
+    ],
+    appId: 'chatgpt'
+  },
+  bd_consigne: {
+    accent: 'emerald',
+    badge: 'CHATGPT • CONSIGNE EN FRANÇAIS',
+    title: 'Ce que vous envoyez à ChatGPT',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Collez dans le même fil ChatGPT',
+      'Envoyez pour obtenir le Master Prompt'
+    ],
+    appId: 'chatgpt'
+  },
+  bd_master_prompt: {
+    accent: 'blue',
+    badge: 'GOOGLE GEMINI • IMAGE BD 1:1',
+    title: 'Master Prompt BD — Prêt pour Google Gemini',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Ouvrez Google Gemini',
+      'Collez et lancez la génération'
+    ],
+    appId: 'gemini'
+  },
+  gemini_cadrage: {
+    accent: 'blue',
+    badge: 'GOOGLE GEMINI • CADRAGE VIDÉO 9:16',
+    title: 'Message de cadrage initial (1 seule fois)',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Ouvrez un nouveau fil Gemini',
+      'Collez et envoyez avant la 1re photo'
+    ],
+    appId: 'gemini'
+  },
+  cadrage: {
+    accent: 'blue',
+    badge: 'GOOGLE GEMINI • CADRAGE VIDÉO 9:16',
+    title: 'Message de cadrage initial (1 seule fois)',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Ouvrez un nouveau fil Gemini',
+      'Collez et envoyez avant la 1re photo'
+    ],
+    appId: 'gemini'
+  },
+  video_image_prompt: {
+    accent: 'blue',
+    badge: 'GOOGLE GEMINI • IMAGE VERTICALE 9:16',
+    title: 'Modèle pour créer votre image de départ (9:16)',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Ouvrez Google Gemini',
+      'Collez et téléchargez votre image'
+    ],
+    appId: 'gemini'
+  },
+  video_consigne: {
+    accent: 'blue',
+    badge: 'GOOGLE GEMINI • À JOINDRE AVEC LA PHOTO',
+    title: 'Consigne à envoyer avec votre photo 9:16',
+    steps: [
+      'Importez d’abord votre photo 9:16',
+      'Cliquez sur « Copier »',
+      'Collez ce message et envoyez'
+    ],
+    appId: 'gemini'
+  },
+  video_prompt: {
+    accent: 'violet',
+    badge: 'GOOGLE FLOW • CLIP VIDÉO 9:16',
+    title: 'Prompt vidéo court — Prêt pour Google Flow',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Attachez votre photo sur Google Flow',
+      'Collez en bas et cliquez sur ➔'
+    ],
+    appId: 'google-flow'
+  },
+  prompt: {
+    accent: 'violet',
+    badge: 'GOOGLE FLOW • CLIP VIDÉO 9:16',
+    title: 'Prompt vidéo court — Prêt pour Google Flow',
+    steps: [
+      'Cliquez sur « Copier »',
+      'Attachez votre photo sur Google Flow',
+      'Collez en bas et cliquez sur ➔'
+    ],
+    appId: 'google-flow'
+  }
+};
+
+function PromptCodeBlock({ lang = 'text', code = '' }) {
+  const [copied, setCopied] = useState(false);
+  const lineCount = code ? code.split('\n').length : 0;
+  const isLongPrompt = lineCount > 9 || code.length > 560;
+  const [expanded, setExpanded] = useState(!isLongPrompt);
+
+  const meta = PROMPT_CARD_CONFIG[lang] || {
+    accent: 'amber',
+    badge: 'TEXTE PRÊT À COPIER',
+    title: 'Prompt à copier',
+    steps: ['Cliquez sur « Copier »', 'Collez dans votre outil IA'],
+    appId: null
+  };
+
+  const targetApp = meta.appId ? APP_CATALOG[meta.appId] : null;
+
+  const handleCopy = async () => {
+    await copyToClipboard(code);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2200);
+    setTimeout(() => setCopied(false), 2600);
   };
 
   return (
-    <div className="art-code-block">
+    <div className={`art-code-block accent-${meta.accent}`}>
       <div className="art-code-header">
-        <span className="art-code-lang">
-          <Sparkles size={14} className="art-code-sparkle-icon" />
-          {langLabel}
-        </span>
-        <button 
-          type="button" 
-          className="art-copy-code-btn" 
+        <div className="art-code-title-group">
+          <span className="art-code-badge">
+            <Sparkles size={11} />
+            {meta.badge}
+          </span>
+          <span className="art-code-lang">{meta.title}</span>
+        </div>
+
+        <button
+          type="button"
+          className={`art-copy-code-btn ${copied ? 'copied' : ''}`}
           onClick={handleCopy}
-          title="Copier le texte"
+          title="Copier tout le texte en un clic"
         >
           {copied ? (
             <>
               <Check size={13} className="copy-icon-success" />
-              <span>Copié !</span>
+              <span>Copié</span>
             </>
           ) : (
             <>
@@ -73,16 +390,90 @@ function PromptCodeBlock({ rawCode }) {
           )}
         </button>
       </div>
-      <pre><code>{code}</code></pre>
+
+      {/* Mode d'emploi compact en 3 micro-étapes */}
+      {meta.steps && meta.steps.length > 0 && (
+        <div className="art-code-guide-strip">
+          {meta.steps.map((step, sIdx) => (
+            <span key={sIdx} className="art-code-guide-step">
+              <span className="art-guide-num">{sIdx + 1}</span>
+              <span>{step}</span>
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Contenu du prompt (aperçu repliable si long, mais la copie prend TOUJOURS 100%) */}
+      <div className={`art-code-pre-wrap ${!expanded ? 'collapsed' : ''}`}>
+        <pre><code>{code}</code></pre>
+        {!expanded && <div className="art-code-fade-mask" aria-hidden="true" />}
+      </div>
+
+      {isLongPrompt && (
+        <button
+          type="button"
+          className="art-code-expand-btn"
+          onClick={() => setExpanded((prev) => !prev)}
+        >
+          {expanded ? (
+            <>
+              <ChevronUp size={14} />
+              <span>Réduire l’aperçu</span>
+            </>
+          ) : (
+            <>
+              <ChevronDown size={14} />
+              <span>Voir tout le prompt ({lineCount} lignes — le bouton Copier copie déjà tout)</span>
+            </>
+          )}
+        </button>
+      )}
+
+      {/* Barre d'actions compacte et professionnelle */}
+      <div className="art-code-footer">
+        <button
+          type="button"
+          className={`art-copy-big-btn ${copied ? 'copied' : ''}`}
+          onClick={handleCopy}
+        >
+          {copied ? (
+            <>
+              <Check size={13} />
+              <span>Copié en entier !</span>
+            </>
+          ) : (
+            <>
+              <Copy size={13} />
+              <span>Copier le prompt</span>
+            </>
+          )}
+        </button>
+
+        {targetApp && (
+          <a
+            href={targetApp.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="art-open-app-btn"
+          >
+            <span>{targetApp.cta}</span>
+            <ExternalLink size={12} />
+          </a>
+        )}
+      </div>
     </div>
   );
 }
 
-export function BookReader({ 
-  book, 
-  isUnlocked, 
+// =============================================================================
+// COMPOSANT PRINCIPAL BOOKREADER
+// =============================================================================
+
+export function BookReader({
+  book,
+  isUnlocked,
   activeCode,
-  onOpenCheckout, 
+  onOpenCheckout,
   onOpenUnlockModal,
   onSelectBook,
   onBack,
@@ -96,14 +487,14 @@ export function BookReader({
       return 0;
     }
   });
-  const [themeMode, setThemeMode] = useState('paper'); // 'paper' (blanc sobre doux) | 'dark' (anthracite sobre)
-  // Sur mobile, le sommaire est fermé par défaut pour afficher directement la leçon
+  const [themeMode, setThemeMode] = useState('paper'); // 'paper' | 'dark'
   const [isSidebarOpen, setIsSidebarOpen] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.innerWidth > 860;
     }
     return false;
   });
+  const [zoomedImage, setZoomedImage] = useState(null);
   const [currentPrice, setCurrentPrice] = useState(() => storageService.getFormationPrice(book?.id) || book?.price || 2500);
   const [originalPrice, setOriginalPrice] = useState(() => storageService.getFormationOriginalPrice(book?.id) || book?.originalPrice || 5000);
   const [, setCurrentCountry] = useState(() => currencyService.getCurrentCountry());
@@ -112,7 +503,7 @@ export function BookReader({
   useEffect(() => {
     setCurrentPrice(storageService.getFormationPrice(book?.id) || book?.price || 2500);
     setOriginalPrice(storageService.getFormationOriginalPrice(book?.id) || book?.originalPrice || 5000);
-    const handlePriceChange = (e) => {
+    const handlePriceChange = () => {
       setCurrentPrice(storageService.getFormationPrice(book?.id) || book?.price || 2500);
       setOriginalPrice(storageService.getFormationOriginalPrice(book?.id) || book?.originalPrice || 5000);
     };
@@ -129,24 +520,28 @@ export function BookReader({
     };
   }, [book?.id, book?.price, book?.originalPrice]);
 
-  // Fermer le sommaire sur mobile avec la touche Echap
+  // Fermer la lightbox ou le sommaire mobile avec la touche Echap
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && isSidebarOpen && window.innerWidth <= 860) {
-        setIsSidebarOpen(false);
+      if (e.key === 'Escape') {
+        if (zoomedImage) {
+          setZoomedImage(null);
+        } else if (isSidebarOpen && window.innerWidth <= 860) {
+          setIsSidebarOpen(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isSidebarOpen]);
+  }, [isSidebarOpen, zoomedImage]);
 
   // Aplatir toutes les pages du livre avec référence à leur chapitre
-  const allPages = React.useMemo(() => {
+  const allPages = useMemo(() => {
     const list = [];
     if (!book || !book.chapters) return list;
-    book.chapters.forEach(chap => {
+    book.chapters.forEach((chap) => {
       if (!chap.pages) return;
-      chap.pages.forEach(pg => {
+      chap.pages.forEach((pg) => {
         list.push({
           ...pg,
           chapterTitle: chap.title,
@@ -173,7 +568,7 @@ export function BookReader({
     }
   }, [book?.id]);
 
-  // Sauvegarde en continu la position de lecture pour ne pas perdre la page à l'actualisation
+  // Sauvegarde en continu la position de lecture
   useEffect(() => {
     if (book?.id) {
       try {
@@ -186,28 +581,45 @@ export function BookReader({
     if (mainStageRef.current) {
       mainStageRef.current.scrollTop = 0;
     }
-  }, [currentPageIndex]);
+    setZoomedImage(null);
+  }, [currentPageIndex, book?.id]);
 
-  const currentPage = allPages[currentPageIndex] || allPages[0] || null;
   const totalPages = allPages.length || 0;
+  const safePageIndex = totalPages > 0 ? Math.min(Math.max(0, currentPageIndex), totalPages - 1) : 0;
+  const currentPage = allPages[safePageIndex] || null;
   const isPageLocked = currentPage ? currentPage.isChapterLocked : false;
+  const progressPercent = totalPages > 0 ? Math.round(((safePageIndex + 1) / totalPages) * 100) : 0;
+
+  const parsedBlocks = useMemo(
+    () => (currentPage && !isPageLocked ? parseContentBlocks(currentPage.content) : []),
+    [currentPage, isPageLocked]
+  );
+
+  const hasInlineSteps = useMemo(
+    () => parsedBlocks.some((b) => b.type === 'steps'),
+    [parsedBlocks]
+  );
+
+  const hasInlineApps = useMemo(
+    () => parsedBlocks.some((b) => b.type === 'apps'),
+    [parsedBlocks]
+  );
 
   const handleNextPage = () => {
-    if (currentPageIndex < totalPages - 1) {
-      setCurrentPageIndex(prev => prev + 1);
+    if (safePageIndex < totalPages - 1) {
+      setCurrentPageIndex(safePageIndex + 1);
     }
   };
 
   const handlePrevPage = () => {
-    if (currentPageIndex > 0) {
-      setCurrentPageIndex(prev => prev - 1);
+    if (safePageIndex > 0) {
+      setCurrentPageIndex(safePageIndex - 1);
     }
   };
 
   const handleSelectLesson = (pageIndex) => {
     if (pageIndex !== -1) {
       setCurrentPageIndex(pageIndex);
-      // Sur mobile, refermer le tiroir pour laisser place à la lecture
       if (typeof window !== 'undefined' && window.innerWidth <= 860) {
         setIsSidebarOpen(false);
       }
@@ -216,26 +628,26 @@ export function BookReader({
 
   return (
     <div className={`book-reader-container theme-${themeMode}`}>
-      
-      {/* 1. Barre de navigation supérieure épurée et responsive */}
+
+      {/* 1. Barre de navigation supérieure épurée + barre de progression */}
       <header className="reader-navbar">
         <div className="reader-nav-left">
-          <button 
+          <button
             type="button"
-            className="reader-back-action" 
-            onClick={onBack || onClose} 
+            className="reader-back-action"
+            onClick={onBack || onClose}
             title="Quitter la formation"
             aria-label="Quitter la formation"
           >
             <ChevronLeft size={18} />
             <span className="reader-nav-label">Quitter</span>
           </button>
-          
-          <button 
+
+          <button
             type="button"
             className={`reader-toggle-sidebar-btn ${isSidebarOpen ? 'active' : ''}`}
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            title={isSidebarOpen ? "Fermer le sommaire" : "Afficher le sommaire"}
+            title={isSidebarOpen ? 'Fermer le sommaire' : 'Afficher le sommaire'}
             aria-label="Sommaire de la formation"
           >
             <List size={16} />
@@ -248,26 +660,30 @@ export function BookReader({
         </div>
 
         <div className="reader-nav-right">
-          {/* Bascule Mode Papier (Blanc sobre) / Mode Nuit sobre */}
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="reader-theme-toggle"
             onClick={() => setThemeMode(themeMode === 'paper' ? 'dark' : 'paper')}
-            title={themeMode === 'paper' ? "Mode sombre" : "Mode papier"}
+            title={themeMode === 'paper' ? 'Mode sombre' : 'Mode papier'}
             aria-label="Changer de thème"
           >
             {themeMode === 'paper' ? <Moon size={15} /> : <Sun size={15} />}
             <span className="reader-nav-label">{themeMode === 'paper' ? 'Sombre' : 'Papier'}</span>
           </button>
 
-          <span className="reader-progress-tag">
+          <span className="reader-progress-tag" title={`Progression : ${progressPercent}%`}>
             {currentPage ? `${currentPage.pageNumber}/${totalPages}` : ''}
           </span>
+        </div>
+
+        {/* Fine barre dorée de progression de lecture */}
+        <div className="reader-progress-strip" aria-hidden="true">
+          <div className="reader-progress-fill" style={{ width: `${progressPercent}%` }} />
         </div>
       </header>
 
       {/* Fond sombre transparent flouté sur mobile quand le sommaire est ouvert */}
-      <div 
+      <div
         className={`reader-sidebar-backdrop ${isSidebarOpen ? 'active' : ''}`}
         onClick={() => setIsSidebarOpen(false)}
         aria-hidden="true"
@@ -275,7 +691,7 @@ export function BookReader({
 
       {/* 2. Espace de travail : Sommaire + Page de lecture */}
       <div className="reader-workspace">
-        
+
         {/* Volet latéral (Desktop) ou Tiroir Coulissant (Mobile) */}
         <aside className={`reader-curriculum-sidebar ${isSidebarOpen ? 'open' : 'closed'}`}>
           <div className="curriculum-sidebar-header">
@@ -283,7 +699,7 @@ export function BookReader({
               <BookOpen size={16} />
               <span>Programme de la formation</span>
             </div>
-            <button 
+            <button
               type="button"
               className="curriculum-mobile-close-btn"
               onClick={() => setIsSidebarOpen(false)}
@@ -296,7 +712,7 @@ export function BookReader({
 
           <div className="curriculum-chapters-list">
             {book.chapters.map((chap) => {
-              const hasActivePage = chap.pages && chap.pages.some(p => p.pageNumber === currentPage?.pageNumber);
+              const hasActivePage = chap.pages && chap.pages.some((p) => p.pageNumber === currentPage?.pageNumber);
               return (
                 <div key={chap.id} className={`curriculum-chapter-group ${hasActivePage ? 'active-chapter' : ''}`}>
                   <div className="chapter-group-header">
@@ -308,7 +724,7 @@ export function BookReader({
                     {chap.pages && chap.pages.map((pg) => {
                       const isSelected = currentPage && currentPage.pageNumber === pg.pageNumber;
                       const isLocked = !isUnlocked && (chap.locked || (book.freePreviewPages ? pg.pageNumber > book.freePreviewPages : false));
-                      const pageIndexInAll = allPages.findIndex(p => p.pageNumber === pg.pageNumber);
+                      const pageIndexInAll = allPages.findIndex((p) => p.pageNumber === pg.pageNumber);
 
                       return (
                         <button
@@ -329,10 +745,10 @@ export function BookReader({
           </div>
         </aside>
 
-        {/* Zone de lecture principale (Le Livre sobre) */}
+        {/* Zone de lecture principale */}
         <main className="reader-main-stage" ref={mainStageRef}>
           <div className="reader-paper-page">
-            
+
             {!currentPage ? (
               <div className="reader-empty-state">
                 <BookOpen size={40} />
@@ -347,13 +763,13 @@ export function BookReader({
                 </div>
                 <h3>Chapitre Réservé aux Membres</h3>
                 <p>
-                  Ce chapitre contient les leçons exclusives de Mr Ben. 
+                  Ce chapitre contient les leçons exclusives, les prompts complets et les captures pas-à-pas de Mr Ben.
                   Débloquez votre accès complet pour continuer votre formation.
                 </p>
                 <div className="locked-actions-box">
-                  <button 
-                    type="button" 
-                    className="btn-unlock-gold" 
+                  <button
+                    type="button"
+                    className="btn-unlock-gold"
                     onClick={() => onOpenCheckout({ ...book, price: currentPrice, originalPrice })}
                   >
                     <span>Débloquer la formation</span>
@@ -362,9 +778,9 @@ export function BookReader({
                       <span className="reader-btn-current">{currencyService.formatPrice(currentPrice)}</span>
                     </span>
                   </button>
-                  <button 
-                    type="button" 
-                    className="btn-unlock-code" 
+                  <button
+                    type="button"
+                    className="btn-unlock-code"
                     onClick={onOpenUnlockModal}
                   >
                     J'ai un code d'accès
@@ -372,13 +788,13 @@ export function BookReader({
                 </div>
               </div>
             ) : (
-              /* Contenu textuel épuré, soigné et direct */
+              /* Contenu pédagogique illustré, aéré et interactif */
               <div className="reader-article-body">
                 {currentPage.heroImage ? (
                   <header className="article-hero-banner-container">
-                    <img 
-                      src={currentPage.heroImage} 
-                      alt={currentPage.title} 
+                    <img
+                      src={currentPage.heroImage}
+                      alt={currentPage.title}
                       className="article-hero-cover-img"
                     />
                     <div className="article-hero-overlay-scrim" aria-hidden="true" />
@@ -396,141 +812,187 @@ export function BookReader({
                 )}
 
                 <div className="article-content">
-                  {currentPage.content.split(/\n\s*\n+/).map((paragraph, pIdx) => {
-                    const trimmed = paragraph.trim();
-                    if (!trimmed) return null;
-                    if (trimmed.startsWith('### ')) {
-                      return <h2 key={pIdx} className="art-h2">{trimmed.replace('### ', '')}</h2>;
-                    }
-                    if (trimmed === '---') {
-                      return <hr key={pIdx} className="art-hr-divider" />;
-                    }
-                    if (trimmed.startsWith('#### ')) {
-                      return <h3 key={pIdx} className="art-h3">{trimmed.replace('#### ', '')}</h3>;
-                    }
-                    // Support blockquotes starting with >
-                    if (trimmed.startsWith('> ') || trimmed.startsWith('>')) {
-                      const quoteText = trimmed.split('\n').map(l => l.replace(/^>\s*/, '')).join(' ');
-                      const parsedHtml = quoteText
-                        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                        .replace(/\*(.*?)\*/g, '<em>$1</em>');
-                      return (
-                        <blockquote key={pIdx} className="art-blockquote">
-                          <div dangerouslySetInnerHTML={{ __html: parsedHtml }} />
-                        </blockquote>
-                      );
-                    }
-                    // Support markdown image ![alt](src)
-                    const imgMatch = trimmed.match(/^!\[(.*?)\]\((.*?)\)$/);
-                    if (imgMatch) {
-                      return (
-                        <figure key={pIdx} className="art-figure">
-                          <img src={imgMatch[2]} alt={imgMatch[1]} className="art-img" />
-                          {imgMatch[1] && <figcaption className="art-figcaption">{imgMatch[1]}</figcaption>}
-                        </figure>
-                      );
-                    }
-                    // Support code block ``` ... ```
-                    if (trimmed.startsWith('```') && trimmed.endsWith('```')) {
-                      const codeLines = trimmed.slice(3, -3).trim();
-                      return <PromptCodeBlock key={pIdx} rawCode={codeLines} />;
-                    }
-                    if (trimmed.startsWith('* ') || trimmed.includes('\n* ')) {
-                      const lines = trimmed.split('\n');
-                      const items = [];
-                      lines.forEach(l => {
-                        const lTrim = l.trim();
-                        if (!lTrim) return;
-                        if (lTrim.startsWith('* ')) {
-                          items.push(lTrim.replace(/^\*\s*/, ''));
-                        } else if (items.length > 0) {
-                          items[items.length - 1] += '<br />' + lTrim;
-                        } else {
-                          items.push(lTrim);
-                        }
-                      });
-                      return (
-                        <ul key={pIdx} className="art-ul">
-                          {items.map((item, iIdx) => {
-                            const parsedHtml = item
-                              .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                              .replace(/\*(.*?)\*/g, '<em>$1</em>');
-                            return (
-                              <li 
-                                key={iIdx}
-                                dangerouslySetInnerHTML={{ __html: parsedHtml }}
-                              />
-                            );
-                          })}
-                        </ul>
-                      );
-                    }
-                    if (trimmed.match(/^\d+\.\s/)) {
-                      const lines = trimmed.split('\n');
-                      const items = [];
-                      lines.forEach(l => {
-                        const lTrim = l.trim();
-                        if (!lTrim) return;
-                        if (lTrim.match(/^\d+\.\s/)) {
-                          items.push(lTrim.replace(/^\d+\.\s*/, ''));
-                        } else if (items.length > 0) {
-                          items[items.length - 1] += '<br />' + lTrim;
-                        } else {
-                          items.push(lTrim);
-                        }
-                      });
-                      return (
-                        <ol key={pIdx} className="art-ol">
-                          {items.map((item, iIdx) => {
-                            const parsedHtml = item
-                              .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                              .replace(/\*(.*?)\*/g, '<em>$1</em>');
-                            return (
-                              <li 
-                                key={iIdx}
-                                dangerouslySetInnerHTML={{ __html: parsedHtml }}
-                              />
-                            );
-                          })}
-                        </ol>
-                      );
-                    }
-                    // Formatter le paragraphe avec fluidité sans faux sauts de ligne intempestifs
-                    const pLines = trimmed.split('\n');
-                    let formattedText = '';
-                    pLines.forEach((line, idx) => {
-                      const l = line.trim();
-                      if (!l) return;
-                      if (idx === 0) {
-                        formattedText += l;
-                      } else if (l.startsWith('👉') || l.startsWith('•') || l.startsWith('-') || l.startsWith('🟢')) {
-                        formattedText += '<br />' + l;
-                      } else {
-                        formattedText += ' ' + l;
+                  {parsedBlocks.map((block, bIdx) => {
+                    switch (block.type) {
+                      case 'h2':
+                        return (
+                          <h2
+                            key={bIdx}
+                            className="art-h2"
+                            dangerouslySetInnerHTML={{ __html: formatInlineMarkdownSafe(block.text) }}
+                          />
+                        );
+                      case 'h3':
+                        return (
+                          <h3
+                            key={bIdx}
+                            className="art-h3"
+                            dangerouslySetInnerHTML={{ __html: formatInlineMarkdownSafe(block.text) }}
+                          />
+                        );
+                      case 'hr':
+                        return <hr key={bIdx} className="art-hr-divider" />;
+                      case 'blockquote': {
+                        const parsedHtml = block.lines
+                          .map((l) => formatInlineMarkdownSafe(l))
+                          .join('<br />');
+                        return (
+                          <blockquote key={bIdx} className="art-blockquote">
+                            <div dangerouslySetInnerHTML={{ __html: parsedHtml }} />
+                          </blockquote>
+                        );
                       }
-                    });
-                    const parsedParagraph = formattedText
-                      .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
-                      .replace(/\*(.*?)\*/g, '<em>$1</em>');
-                    return (
-                      <p 
-                        key={pIdx} 
-                        className="art-p"
-                        dangerouslySetInnerHTML={{ __html: parsedParagraph }}
-                      />
-                    );
+                      case 'image':
+                        return (
+                          <figure
+                            key={bIdx}
+                            className="art-figure art-figure-clickable"
+                            onClick={() => setZoomedImage({ src: block.src, caption: block.alt })}
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setZoomedImage({ src: block.src, caption: block.alt });
+                              }
+                            }}
+                            title="Touchez pour agrandir l'image"
+                          >
+                            <div className="art-img-frame">
+                              <img src={block.src} alt={block.alt} className="art-img" loading="lazy" />
+                              <span className="art-img-zoom-hint">
+                                <ZoomIn size={12} />
+                                <span>Agrandir</span>
+                              </span>
+                            </div>
+                            {block.alt && <figcaption className="art-figcaption">{block.alt}</figcaption>}
+                          </figure>
+                        );
+                      case 'code':
+                        return <PromptCodeBlock key={bIdx} lang={block.lang} code={block.code} />;
+                      case 'diagram':
+                        return (
+                          <LessonDiagram
+                            key={bIdx}
+                            type={block.id}
+                            onZoomImage={setZoomedImage}
+                          />
+                        );
+                      case 'apps':
+                        return (
+                          <AppLauncherGrid
+                            key={bIdx}
+                            appIds={block.appIds}
+                            title={block.title}
+                          />
+                        );
+                      case 'steps':
+                        return currentPage.visualSteps ? (
+                          <VisualStepsList
+                            key={bIdx}
+                            steps={currentPage.visualSteps}
+                            title={currentPage.visualStepsTitle}
+                            onZoomImage={setZoomedImage}
+                          />
+                        ) : null;
+                      case 'ul':
+                        return (
+                          <ul key={bIdx} className="art-ul">
+                            {block.items.map((itemLines, iIdx) => (
+                              <li
+                                key={iIdx}
+                                dangerouslySetInnerHTML={{
+                                  __html: itemLines.map(formatInlineMarkdownSafe).join('<br />')
+                                }}
+                              />
+                            ))}
+                          </ul>
+                        );
+                      case 'ol':
+                        return (
+                          <ol key={bIdx} className="art-ol">
+                            {block.items.map((itemLines, iIdx) => (
+                              <li
+                                key={iIdx}
+                                dangerouslySetInnerHTML={{
+                                  __html: itemLines.map(formatInlineMarkdownSafe).join('<br />')
+                                }}
+                              />
+                            ))}
+                          </ol>
+                        );
+                      case 'p': {
+                        const segments = [];
+                        block.lines.forEach((rawLine, idx) => {
+                          const l = rawLine.trim();
+                          if (!l) return;
+                          const prevEndedWithBreak = idx > 0 && /  $/.test(block.lines[idx - 1]);
+                          if (idx === 0) {
+                            segments.push(formatInlineMarkdownSafe(l));
+                          } else if (
+                            prevEndedWithBreak ||
+                            l.startsWith('👉') ||
+                            l.startsWith('•') ||
+                            l.startsWith('-') ||
+                            l.startsWith('🟢') ||
+                            l.startsWith('✅') ||
+                            l.startsWith('❌')
+                          ) {
+                            segments.push('<br />' + formatInlineMarkdownSafe(l));
+                          } else {
+                            segments.push(' ' + formatInlineMarkdownSafe(l));
+                          }
+                        });
+                        return (
+                          <p
+                            key={bIdx}
+                            className="art-p"
+                            dangerouslySetInnerHTML={{ __html: segments.join('') }}
+                          />
+                        );
+                      }
+                      default:
+                        return null;
+                    }
                   })}
                 </div>
 
+                {/* Fallback si visualSteps ou appCards ne sont pas placés en ligne */}
+                {!hasInlineSteps && currentPage.visualSteps && currentPage.visualSteps.length > 0 && (
+                  <VisualStepsList
+                    steps={currentPage.visualSteps}
+                    title={currentPage.visualStepsTitle}
+                    onZoomImage={setZoomedImage}
+                  />
+                )}
+
+                {!hasInlineApps && currentPage.appCards && currentPage.appCards.length > 0 && (
+                  <AppLauncherGrid appIds={currentPage.appCards} />
+                )}
+
+                {/* Encadré d'action immédiate ("Votre action pratique") */}
+                {currentPage.actionSummary && (
+                  <div className="art-action-summary-card">
+                    <div className="art-action-summary-head">
+                      <Target size={14} />
+                      <span>Mise en pratique</span>
+                    </div>
+                    <p
+                      className="art-action-summary-text"
+                      dangerouslySetInnerHTML={{ __html: formatInlineMarkdownSafe(currentPage.actionSummary) }}
+                    />
+                  </div>
+                )}
+
                 {/* Bouton épuré vers la formation complémentaire */}
                 {currentPage.promoButton && (() => {
-                  const target = BOOKS_DATA.find(b => b.id === currentPage.promoButton.bookId);
+                  const target = BOOKS_DATA.find((b) => b.id === currentPage.promoButton.bookId);
                   const isTargetUnlocked = target ? storageService.isBookUnlocked(target.id) : false;
 
                   return (
                     <div className="art-promo-btn-container">
-                      <button 
-                        type="button" 
+                      <button
+                        type="button"
                         className={`art-promo-inline-btn ${isTargetUnlocked ? 'btn-unlocked-yellow' : 'btn-locked-red'}`}
                         onClick={() => {
                           if (isTargetUnlocked && onSelectBook && target) {
@@ -548,9 +1010,9 @@ export function BookReader({
                           <Video size={16} />
                         )}
                         <span>
-                          {isTargetUnlocked 
-                            ? "✓ Débloqué" 
-                            : (currentPage.promoButton.text || "Découvrir la Formation")}
+                          {isTargetUnlocked
+                            ? '✓ Débloqué — Ouvrir maintenant'
+                            : (currentPage.promoButton.text || 'Découvrir la Formation')}
                         </span>
                         <ArrowRight size={15} />
                       </button>
@@ -564,8 +1026,12 @@ export function BookReader({
                     <span className="art-gallery-title">Captures & Exemples en situation réelle :</span>
                     <div className="art-gallery-grid">
                       {currentPage.practiceScreenshots.map((item, sIdx) => (
-                        <figure key={sIdx} className="art-screenshot-card">
-                          <img src={item.url} alt={item.caption || "Capture d'écran"} className="art-gallery-img" />
+                        <figure
+                          key={sIdx}
+                          className="art-screenshot-card art-figure-clickable"
+                          onClick={() => setZoomedImage({ src: item.url, caption: item.caption })}
+                        >
+                          <img src={item.url} alt={item.caption || "Capture d'écran"} className="art-gallery-img" loading="lazy" />
                           {item.caption && <figcaption className="art-screenshot-caption">{item.caption}</figcaption>}
                         </figure>
                       ))}
@@ -584,7 +1050,7 @@ export function BookReader({
                 {/* Checklist sobre (si présente) */}
                 {currentPage.checklist && (
                   <div className="art-checklist-card">
-                    <span className="art-checklist-title">À vérifier :</span>
+                    <span className="art-checklist-title">✅ À vérifier avant de continuer :</span>
                     <ul className="art-checklist-items">
                       {currentPage.checklist.map((item, idx) => (
                         <li key={idx}>
@@ -600,7 +1066,7 @@ export function BookReader({
                 {currentPage.tip && (
                   <div className="art-tip-callout">
                     <div className="art-tip-content">
-                      <strong>Conseil clé :</strong> {currentPage.tip}
+                      <strong>💡 Conseil clé de Mr Ben :</strong> {currentPage.tip}
                     </div>
                   </div>
                 )}
@@ -609,11 +1075,11 @@ export function BookReader({
 
             {/* Pied de page et pagination */}
             <footer className="reader-page-bottom-nav">
-              <button 
+              <button
                 type="button"
                 className="nav-page-btn prev"
                 onClick={handlePrevPage}
-                disabled={currentPageIndex === 0}
+                disabled={safePageIndex === 0}
                 title="Page précédente"
               >
                 <ChevronLeft size={16} />
@@ -621,7 +1087,7 @@ export function BookReader({
                 <span className="nav-btn-text-short">Précédent</span>
               </button>
 
-              <button 
+              <button
                 type="button"
                 className="nav-page-btn-sommaire"
                 onClick={() => setIsSidebarOpen(true)}
@@ -631,11 +1097,11 @@ export function BookReader({
                 <span>Sommaire</span>
               </button>
 
-              <button 
+              <button
                 type="button"
                 className="nav-page-btn next"
                 onClick={handleNextPage}
-                disabled={currentPageIndex >= totalPages - 1}
+                disabled={safePageIndex >= totalPages - 1}
                 title="Page suivante"
               >
                 <span className="nav-btn-text-full">Page suivante</span>
@@ -647,6 +1113,32 @@ export function BookReader({
           </div>
         </main>
       </div>
+
+      {/* Lightbox plein écran pour zoomer toutes les captures et illustrations */}
+      {zoomedImage && (
+        <div
+          className="reader-zoom-lightbox"
+          onClick={() => setZoomedImage(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Aperçu agrandi de l'image"
+        >
+          <button
+            type="button"
+            className="reader-zoom-close"
+            onClick={() => setZoomedImage(null)}
+            aria-label="Fermer l'aperçu"
+          >
+            <X size={22} />
+          </button>
+          <div className="reader-zoom-inner" onClick={(e) => e.stopPropagation()}>
+            <img src={zoomedImage.src} alt={zoomedImage.caption || 'Image agrandie'} className="reader-zoom-img" />
+            {zoomedImage.caption && (
+              <p className="reader-zoom-caption">{zoomedImage.caption}</p>
+            )}
+          </div>
+        </div>
+      )}
 
     </div>
   );
